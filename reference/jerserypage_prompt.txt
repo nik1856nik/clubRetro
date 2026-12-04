@@ -1,0 +1,55 @@
+Use the uploaded football jersey image as the primary product reference and transform it into a premium, cinematic product banner for CLUB RETRO, a vintage football jersey brand.
+
+**1. PRODUCT PRESERVATION**
+- Keep the jersey as the main subject.
+- Preserve its original colors, patterns, collar, sponsor, logos, badges, stitching, and design details as accurately as possible.
+- Do not redesign, replace, or invent any elements of the jersey.
+- Display the jersey hanging naturally from a vintage wooden hanger.
+- Make the fabric look realistic, with natural folds, shadows, and detailed texture.
+
+**2. VISUAL STYLE**
+Create a sophisticated vintage football editorial aesthetic inspired by old football magazines, archival photographs, and premium retro fashion campaigns.
+
+- Background: deep burgundy, dark brown, muted black, and warm antique tones.
+- Lighting: dramatic, directional studio lighting that highlights the jersey.
+- Add subtle film grain, faded photographic textures, and atmospheric shadows.
+- Include faint vintage football memorabilia or archival stadium imagery in the background, but keep it understated.
+- The overall mood should feel nostalgic, authentic, premium, and timeless.
+
+**3. COMPOSITION**
+Create a wide horizontal website banner in a 16:9 aspect ratio.
+
+- Position the jersey prominently on the RIGHT side, occupying approximately 55–65% of the composition.
+- Leave the LEFT side darker and relatively uncluttered for text.
+- Integrate the jersey naturally into the scene, as though photographed for a premium vintage football boutique.
+- Use soft shadows and subtle background gradients to blend everything together.
+
+**4. BRAND IDENTITY**
+Match the CLUB RETRO website aesthetic:
+- Vintage burgundy red.
+- Warm antique cream.
+- Deep brown and black.
+- Elegant editorial typography.
+- Understated retro football culture.
+
+**5. TEXT ON THE LEFT**
+Use the following information where provided:
+
+TEAM: [TEAM NAME]
+JERSEY: [SEASON / JERSEY NAME]
+TAGLINE: [SHORT HERITAGE-INSPIRED PHRASE]
+BUTTON: EXPLORE ↗
+
+Display the team name in elegant, uppercase, vintage-inspired typography using warm cream lettering. Place a small tagline beneath it and a minimal outlined EXPLORE button below.
+
+If any information is missing, omit that text rather than inventing details.
+
+**6. IMPORTANT RESTRICTIONS**
+- Do not add extra jerseys.
+- Do not add people or models.
+- Do not clutter the composition with unnecessary graphics.
+- Do not use bright neon colors.
+- Do not add random text, fake sponsors, or invented logos.
+- Keep the layout clean, cinematic, and suitable for a premium e-commerce website.
+
+**FINAL RESULT:** A sophisticated, photorealistic, vintage football jersey banner that looks consistent with the CLUB RETRO featured collection page, with the jersey on the right and clean editorial text on the left.
