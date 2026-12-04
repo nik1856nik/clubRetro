@@ -51,13 +51,6 @@ class Database:
                 if statement.strip():
                     tx.execute(statement)
             if seed_demo:
-                for sku, jersey, size, price, available in (
-                    ("SAKURA-M", "Japan Sakura Edition", "M", 149900, 12),
-                    ("SAKURA-L", "Japan Sakura Edition", "L", 149900, 8),
-                    ("BARCELONA-M", "Barcelona Edition", "M", 159900, 10),
-                    ("BARCELONA-L", "Barcelona Edition", "L", 159900, 0),
-                ):
-                    tx.execute(
-                        "INSERT INTO stock VALUES (?, ?, ?, ?, ?) ON CONFLICT (sku) DO NOTHING",
-                        (sku, jersey, size, price, available),
-                    )
+                from .demo import seed
+
+                seed(tx)

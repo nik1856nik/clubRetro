@@ -111,6 +111,8 @@ def claim_alert(db, now):
         row = tx.execute(
             """SELECT order_ref, retry_count FROM order_alerts
             WHERE status = 'pending' AND available_at <= ?
+                AND NOT EXISTS (SELECT 1 FROM fulfillment
+                    WHERE fulfillment.order_ref = order_alerts.order_ref AND fulfillment.status = 'cancelled')
             ORDER BY available_at, order_ref LIMIT 1""" + lock,
             (now,),
         ).fetchone()
@@ -151,6 +153,10 @@ def finish_alert(db, job, result, now):
         else:
             status = "failed"
     with db.transaction(write=True) as tx:
+        if status == "pending" and tx.execute(
+            "SELECT 1 FROM fulfillment WHERE order_ref = ? AND status = 'cancelled'", (job["order_ref"],)
+        ).fetchone():
+            status = "failed"
         updated = tx.execute(
             """UPDATE order_alerts SET status = ?, message_id = ?, last_error = ?,
                 available_at = ?, retry_count = ?
@@ -177,7 +183,9 @@ def retry_failed(db, ref):
         update = tx.execute(
             """UPDATE order_alerts SET status = 'pending', available_at = ?, retry_count = 0,
                 last_error = NULL, message_id = NULL, attempt_ref = NULL
-            WHERE order_ref = ? AND status = 'failed'""",
+            WHERE order_ref = ? AND status = 'failed'
+                AND NOT EXISTS (SELECT 1 FROM fulfillment
+                    WHERE fulfillment.order_ref = order_alerts.order_ref AND fulfillment.status = 'cancelled')""",
             (int(time.time()), ref),
         )
         return update.rowcount == 1

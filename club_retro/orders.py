@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .store import checkout_rules, effective_price, lock_catalog
+
 
 def clean_text(value):
     if any(ord(character) < 32 or 127 <= ord(character) <= 159 for character in value):
@@ -69,7 +71,13 @@ class OrderConflict(Exception):
 
 def catalog(db):
     with db.transaction() as tx:
-        return [dict(row) for row in tx.execute("SELECT * FROM stock ORDER BY jersey, size")]
+        products, rules = checkout_rules(tx, int(time.time()))
+        result = []
+        for row in tx.execute("SELECT * FROM stock ORDER BY jersey, size"):
+            slug, visible = products.get(row["sku"], (None, True))
+            if visible:
+                result.append(dict(row, price_paise=effective_price(row["price_paise"], rules.get(slug, []))))
+        return result
 
 
 def _receipt(row):
@@ -100,6 +108,8 @@ def place_order(db, request):
     customer = request.customer
 
     with db.transaction(write=True) as tx:
+        lock_catalog(tx)
+        products, rules = checkout_rules(tx, now)
         # Claim the checkout key before touching stock. A conflicting insert waits for its result.
         inserted = tx.execute(
             """INSERT INTO orders (
@@ -118,6 +128,9 @@ def place_order(db, request):
 
         subtotal = 0
         for line in lines:
+            slug, visible = products.get(line.sku, (None, True))
+            if not visible:
+                raise OrderConflict("unavailable_stock", "A selected jersey size is no longer available.")
             item = tx.execute(
                 """UPDATE stock SET available = available - ?
                 WHERE sku = ? AND available >= ? RETURNING jersey, size, price_paise""",
@@ -125,10 +138,11 @@ def place_order(db, request):
             ).fetchone()
             if item is None:
                 raise OrderConflict("unavailable_stock", "A selected jersey size is no longer available.")
-            subtotal += item["price_paise"] * line.quantity
+            price = effective_price(item["price_paise"], rules.get(slug, []))
+            subtotal += price * line.quantity
             tx.execute(
                 "INSERT INTO order_items VALUES (?, ?, ?, ?, ?, ?)",
-                (ref, line.sku, item["jersey"], item["size"], line.quantity, item["price_paise"]),
+                (ref, line.sku, item["jersey"], item["size"], line.quantity, price),
             )
 
         if subtotal + shipping != request.expected_total_paise:
@@ -147,8 +161,10 @@ def recent_orders(db, limit, offset):
     with db.transaction() as tx:
         rows = tx.execute(
             """SELECT orders.ref, orders.created_at, orders.subtotal_paise, orders.shipping_paise,
-                order_alerts.status AS alert_status, order_alerts.attempts, order_alerts.last_error
+                order_alerts.status AS alert_status, order_alerts.attempts, order_alerts.last_error,
+                COALESCE(fulfillment.status, 'new') AS fulfillment_status
             FROM orders JOIN order_alerts ON order_alerts.order_ref = orders.ref
+            LEFT JOIN fulfillment ON fulfillment.order_ref = orders.ref
             ORDER BY orders.created_at DESC, orders.ref DESC LIMIT ? OFFSET ?""",
             (limit, offset),
         )
@@ -161,8 +177,10 @@ def order_detail(db, ref):
             """SELECT orders.ref, orders.created_at, orders.subtotal_paise, orders.shipping_paise,
                 customer_name, phone, address, city, state, pin,
                 order_alerts.status AS alert_status, order_alerts.attempts, order_alerts.last_error,
-                order_alerts.message_id, order_alerts.last_attempt_at
+                order_alerts.message_id, order_alerts.last_attempt_at,
+                COALESCE(fulfillment.status, 'new') AS fulfillment_status
             FROM orders JOIN order_alerts ON order_alerts.order_ref = orders.ref
+            LEFT JOIN fulfillment ON fulfillment.order_ref = orders.ref
             WHERE orders.ref = ?""",
             (ref,),
         ).fetchone()

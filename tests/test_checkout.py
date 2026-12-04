@@ -306,3 +306,88 @@ class CheckoutTests(unittest.TestCase):
                     self.assertEqual(send_message(settings, job).status, expected)
             send.side_effect = TimeoutError()
             self.assertEqual(send_message(settings, job).status, "review")
+
+    def admin_put(self, path, data):
+        return self.client.put("/api/admin/" + path, json=data, headers=self.origin)
+
+    def test_publishing_jersey_and_archive_protect_storefront_and_checkout(self):
+        jersey = {"name":"Demo kit","team":"Demo","season":"1998","kit":"Home","description":"Example",
+                  "image":"","price_paise":120000,"status":"draft","variants":[{"size":"M","available":3}]}
+        self.assertEqual(self.admin_put("products/demo", jersey).status_code, 401)
+        self.sign_in()
+        self.assertEqual(self.admin_put("products/demo", jersey).status_code, 200)
+        self.assertNotIn("demo", {p["slug"] for p in self.client.get("/api/store").json()["products"]})
+        staff = self.client.get("/api/admin/store").json()
+        sku = next(p for p in staff["products"] if p["slug"] == "demo")["variants"][0]["sku"]
+        self.assertEqual(self.place(request_data(sku=sku, price=120000)).status_code, 409)
+        jersey["status"] = "published"
+        self.assertEqual(self.admin_put("products/demo", jersey).status_code, 200)
+        self.assertIn("demo", {p["slug"] for p in self.client.get("/api/store").json()["products"]})
+        reference = self.place(request_data(sku=sku, price=120000)).json()["order_ref"]
+        jersey["status"] = "archived"
+        self.assertEqual(self.admin_put("products/demo", jersey).status_code, 200)
+        self.assertEqual(self.place(request_data(sku=sku, price=120000)).status_code, 409)
+        historical = self.client.get("/api/admin/orders/" + reference).json()
+        self.assertEqual(historical["items"][0]["jersey"], "Demo kit")
+
+    def test_ordered_collections_automatic_offers_and_banner_publication(self):
+        from datetime import datetime, timedelta, timezone
+        self.sign_in()
+        collection = {"name":"Test Collection","synopsis":"","story":"","image":"","status":"published",
+                      "products":["barcelona-edition","japan-sakura"]}
+        self.assertEqual(self.admin_put("collections/test", collection).status_code, 200)
+        now = datetime.now(timezone.utc)
+        dates = {"starts_at":(now - timedelta(hours=1)).isoformat(), "ends_at":(now + timedelta(hours=1)).isoformat()}
+        percentage = {"name":"Ten percent","kind":"percent","amount":10,"product_slug":"japan-sakura",
+                      "status":"published",**dates}
+        fixed = {"name":"Two hundred","kind":"fixed","amount":20000,"collection_slug":"test","status":"published",**dates}
+        self.assertEqual(self.admin_put("offers/ten",percentage).status_code, 200)
+        self.assertEqual(self.admin_put("offers/fixed",fixed).status_code, 200)
+        public = self.client.get("/api/store").json()
+        matching = next(collection for collection in public["collections"] if collection["slug"] == "test")
+        self.assertEqual(matching["products"],["barcelona-edition","japan-sakura"])
+        price = next(item for item in self.client.get("/api/catalog").json()["items"] if item["sku"] == "SAKURA-M")
+        self.assertEqual(price["price_paise"],129900)
+        self.assertEqual(self.place().status_code,409)
+        self.assertEqual(self.place(request_data(price=129900)).status_code,201)
+        banner = {"headline":"Test headline","button":"See more","target":"/featured/test","image":"","status":"published"}
+        self.assertEqual(self.admin_put("banners/home", banner).status_code,200)
+        self.assertEqual(self.client.get("/api/store").json()["banners"][0]["headline"],"Test headline")
+        collection["status"] = "archived"
+        self.assertEqual(self.admin_put("collections/test",collection).status_code,200)
+        self.assertEqual(self.client.get("/api/store").json()["banners"],[])
+        self.assertEqual(self.place(request_data(price=134910)).status_code,201)
+
+    def test_gallery_upload_is_private_until_jersey_is_published(self):
+        self.sign_in()
+        content = b"\x89PNG\r\n\x1a\n" + b"test bytes"
+        bad = self.client.post("/api/admin/media",content=b"<svg/>",headers=self.origin)
+        self.assertEqual(bad.status_code,415)
+        uploaded = self.client.post("/api/admin/media",content=content,headers=self.origin)
+        self.assertEqual(uploaded.status_code,201)
+        url = uploaded.json()["image"]
+        self.assertEqual(self.client.get(url).status_code,404)
+        self.assertEqual(self.client.get("/api/admin" + url).content,content)
+        jersey = {"name":"Gallery","team":"Gallery","season":"2008","kit":"Home","description":"",
+                  "image":"","photos":[url],"price_paise":150000,"status":"published",
+                  "variants":[{"size":"M","available":5}]}
+        self.assertEqual(self.admin_put("products/gallery",jersey).status_code,200)
+        self.assertEqual(self.client.get(url).content,content)
+        jersey["status"] = "archived"
+        self.assertEqual(self.admin_put("products/gallery",jersey).status_code,200)
+        self.assertEqual(self.client.get(url).status_code,404)
+
+    def test_fulfillment_cancel_restocks_exactly_once_and_closes_alert(self):
+        ref = self.place(request_data(quantity=2)).json()["order_ref"]
+        self.assertEqual(self.available(),10)
+        self.sign_in()
+        path = f"orders/{ref}/fulfillment"
+        self.assertEqual(self.admin_put(path,{"status":"shipped"}).status_code,409)
+        self.assertEqual(self.admin_put(path,{"status":"processing"}).status_code,200)
+        self.assertEqual(self.admin_put(path,{"status":"cancelled"}).status_code,200)
+        self.assertEqual(self.admin_put(path,{"status":"cancelled"}).status_code,200)
+        self.assertEqual(self.available(),12)
+        self.assertFalse(work_once(self.db))
+        self.assertEqual(self.client.get(f"/api/admin/orders/{ref}").json()["fulfillment_status"],"cancelled")
+        response = self.client.post(f"/api/admin/orders/{ref}/retry-alert",headers=self.origin)
+        self.assertEqual(response.status_code,409)

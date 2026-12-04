@@ -1,30 +1,29 @@
-# Club Retro checkout design
+# Club Retro website design
 
-The checkout and staff order screens use the Club Retro v0.1 [Figma design](https://www.figma.com/design/vT7vpP4rSrpheIPwnTKrCh) as their visual reference. The original parchment backdrop and transparent wordmark are separate assets. Warm paper panels, burgundy actions, and serif headings carry the existing storefront style into the checkout flow.
+The laptop and phone [Figma designs](https://www.figma.com/design/vT7vpP4rSrpheIPwnTKrCh) guide the storefront. The website uses the original parchment background and transparent wordmark, the Japan Sakura and Barcelona editorial artwork, and the catalog image layers from the Figma set. The first local catalog is sample content.
 
-## Customer flow
+## Customer storefront
 
-| Screen or state | Behavior |
+| Screen | Behavior |
 | --- | --- |
-| Checkout | Review the jersey sizes, quantities, subtotal, delivery charge, and cash due. Enter a name, phone, street address, city, state, and six-digit Indian PIN. |
-| Placing order | Disable the submit action while the request is in progress. Keep the checkout reference for a retry. |
-| Stock or total changed | Refresh the summary and present a message so the customer can review the new quantity or total before submitting again. |
-| Order placed | Show the order reference and amount due on delivery immediately after the order commits. Reopening the same browser tab can recover its receipt without recovering private delivery details. |
+| Home | Shows the Club Retro hero and links to Featured and Shop. The staff-published home banner can replace the hero headline, artwork and primary destination. |
+| Featured and Collections | Display published collections with images, editable descriptions, a story page, and its ordered jersey selection. Featured may also show an editorial banner. |
+| Shop | Lists published jerseys with team, season and in-stock size filters, sort controls, grid and list views, size entry points, and INR pricing. |
+| Product | Displays the primary photo and optional gallery. Shows available and sold-out sizes, the applicable price, and Add to bag. |
+| Search and Saved | Searches the published catalog by team, jersey or season. Saved jerseys stay in the current browser. |
+| Bag and checkout | Let customers review sizes and quantities, submit guest delivery details and place a cash-on-delivery order. The confirmation screen shows the reference and total. The checkout tab can recover its receipt after reloading. |
+| About | Introduces Club Retro and links to Featured. The package includes sample copy. |
 
-The summary is beside delivery details on wider screens and above them on narrow screens. Form controls have descriptive labels and visible keyboard focus.
+Mobile uses a compact menu, stacked story cards, a two-column product grid where space allows, and a checkout summary above the form.
 
-The bundled checkout can build its own cart from the catalog API because the existing storefront source was unavailable. It supports several jersey sizes in one order. Demo inventory is seeded explicitly for local testing. When integrating the full storefront, the same checkout API can accept cart lines from that experience.
+## Staff admin
 
-## Staff flow
-
-Staff open **Staff orders**, sign in with their configured staff password, and select an order by reference. An order shows delivery details, jersey sizes and quantities, amount due, and the WhatsApp alert status. Staff can refresh the list, open the link from a WhatsApp alert, or retry an alert after a confirmed failure.
-
-| Alert status | Meaning |
+| Area | Controls |
 | --- | --- |
-| Pending | The database has the alert. A worker will send it when due. |
-| Sending | A worker has claimed the alert. |
-| Accepted by WhatsApp | Meta accepted it. Delivery confirmation is still pending. |
-| Delivered | Meta reported delivery or read status. |
-| Check delivery | The send outcome is uncertain. Staff should reconcile it with WhatsApp before resending. |
-| Failed | Meta confirmed rejection or a delivery failure, or the retry limit was reached. |
-| Simulated | The local worker completed the alert without contacting Meta. |
+| Jerseys | Create and edit jerseys, upload a cover and gallery, set prices and stock by size, save drafts, publish, and archive. |
+| Collections | Edit cover and story copy, add or remove jerseys, reorder members, and change publication status. |
+| Banners | Edit distinct Home and Featured placements, preview the artwork and destination, publish, or hide the banner. |
+| Offers | Choose a fixed or percentage discount, one jersey or collection, and a start and end time. The form previews an example price. The storefront and checkout apply the largest eligible discount once. |
+| Orders | Open signed-in delivery details, view WhatsApp alert status, retry confirmed failures, and update fulfillment. |
+
+Checkout uses the cash-on-delivery flow shown in the design. Customer account signup and online card payment are outside this guest checkout setup.

@@ -11,7 +11,7 @@
   <header class="masthead">
     <div class="masthead-inner">
       <img src="/static/assets/club-retro-logo.png" alt="Club Retro" width="84" height="65">
-      <a class="quiet-link" href="/checkout">Checkout</a>
+      <a class="quiet-link" href="/admin">Store admin</a>
     </div>
   </header>
   <main class="page">
@@ -48,6 +48,14 @@
       <div class="order-info">
         <div><h3>Deliver to</h3><address id="customer"></address></div>
         <div><h3>Jerseys</h3><ul id="items"></ul><strong id="order-total"></strong></div>
+      </div>
+      <div class="alert-info">
+        <h3>Fulfillment</h3>
+        <p id="fulfillment-status"></p>
+        <form id="fulfillment-form" hidden>
+          <label>Next status<select id="next-status" aria-label="Next status" required></select></label>
+          <button type="submit" class="secondary">Update order</button>
+        </form>
       </div>
       <div class="alert-info">
         <h3>WhatsApp alert</h3>

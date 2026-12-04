@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Store admin | Club Retro</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/staff.css">
+  <script src="/static/staff.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner"><a href="/admin"><img src="/static/assets/club-retro-logo.png" alt="Club Retro admin" width="84" height="65"></a>
+      <a class="quiet-link" href="/">View storefront ↗︎</a></div>
+  </header>
+  <main class="page">
+    <div class="heading-row page-heading"><h1 id="staff-title">Store admin</h1><button id="staff-logout" class="secondary" hidden>Sign out</button></div>
+    <p id="staff-note" class="feedback" role="status">Loading admin…</p>
+    <section id="staff-login" class="panel login-panel" hidden>
+      <h2>Staff sign-in</h2><form id="staff-login-form">
+        <label>Staff password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+        <button class="primary">Sign in</button>
+      </form>
+    </section>
+    <div id="staff-workspace" class="staff-layout" hidden>
+      <nav class="panel staff-nav" aria-label="Admin">
+        <a href="/admin">Overview</a><a href="/admin/jerseys">Jerseys</a><a href="/admin/collections">Collections</a>
+        <a href="/admin/banners">Banners</a><a href="/admin/offers">Offers</a><a href="/admin/orders">Orders</a>
+      </nav>
+      <div id="staff-content"></div>
+    </div>
+  </main>
+</body>
+</html>

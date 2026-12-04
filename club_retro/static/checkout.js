@@ -3,7 +3,6 @@ import { api, byId, element, money } from "./common.js";
 const keySlot = "club-retro-checkout-key";
 const cartSlot = "club-retro-checkout-cart";
 const form = byId("checkout-form");
-const product = byId("product");
 const cart = new Map();
 let inventory = new Map();
 let shipping = 0;
@@ -18,25 +17,8 @@ function quantityLimit(sku) {
   return Math.min(inventory.get(sku).available, 10);
 }
 
-function updatePicker() {
-  const item = inventory.get(product.value);
-  byId("product-price").textContent = item ? money(item.price_paise) : "";
-  byId("add").disabled = busy || !item;
-}
-
 function render() {
   sessionStorage.setItem(cartSlot, JSON.stringify([...cart]));
-  const selected = product.value;
-  product.replaceChildren(new Option("Choose a jersey and size", ""));
-  for (const item of inventory.values()) {
-    const option = new Option(`${item.jersey} · ${item.size}`, item.sku);
-    option.disabled = item.available <= (cart.get(item.sku) ?? 0) || (cart.size >= 10 && !cart.has(item.sku));
-    product.append(option);
-  }
-  if ([...product.options].some((item) => item.value === selected && !item.disabled)) {
-    product.value = selected;
-  }
-
   const lines = byId("cart");
   lines.replaceChildren();
   for (const [sku, quantity] of cart) {
@@ -63,7 +45,7 @@ function render() {
     remove.addEventListener("click", () => {
       cart.delete(sku);
       render();
-      product.focus();
+      byId("shop-link").hidden ? byId("cart-message").focus() : byId("shop-link").focus();
     });
     controls.append(selector, remove);
     line.append(description, element("strong", money(item.price_paise * quantity)), controls);
@@ -74,8 +56,7 @@ function render() {
   byId("delivery").textContent = cart.size ? money(shipping) : "—";
   byId("total").textContent = cart.size ? money(total + shipping) : "—";
   byId("cart-message").textContent = cart.size ? "" : "Add a jersey to place an order.";
-  product.disabled = busy || inventory.size === 0;
-  updatePicker();
+  byId("shop-link").hidden = cart.size > 0;
   byId("place").disabled = busy || cart.size === 0;
 }
 
@@ -104,6 +85,7 @@ function showError(message) {
 function showReceipt(receipt) {
   cart.clear();
   sessionStorage.removeItem(cartSlot);
+  sessionStorage.setItem("club-retro-receipt-completed", checkoutKey);
   form.reset();
   byId("checkout").hidden = true;
   byId("confirmation").hidden = false;
@@ -122,20 +104,6 @@ async function lookupReceipt() {
     throw error;
   }
 }
-
-product.addEventListener("change", updatePicker);
-
-byId("add").addEventListener("click", () => {
-  const sku = product.value;
-  const quantity = cart.get(sku) ?? 0;
-  if (!inventory.has(sku) || quantity >= quantityLimit(sku) || (cart.size >= 10 && !cart.has(sku))) {
-    byId("cart-message").textContent = "That size or quantity cannot be added to this order.";
-    return;
-  }
-  cart.set(sku, quantity + 1);
-  render();
-  (byId("add").disabled ? product : byId("add")).focus();
-});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -194,7 +162,8 @@ form.addEventListener("input", (event) => event.target.removeAttribute("aria-inv
 byId("start-again").addEventListener("click", () => {
   sessionStorage.removeItem(keySlot);
   sessionStorage.removeItem(cartSlot);
-  window.location.assign("/checkout");
+  sessionStorage.removeItem("club-retro-receipt-completed");
+  window.location.assign("/shop");
 });
 
 async function start() {

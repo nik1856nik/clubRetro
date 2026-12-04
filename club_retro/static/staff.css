@@ -1,0 +1,34 @@
+.staff-layout { display:grid; grid-template-columns:minmax(125px,185px) minmax(0,1fr); gap:16px; align-items:start; }
+.staff-nav { display:flex; flex-direction:column; gap:8px; padding:12px; }
+.staff-nav a { display:block; padding:7px 9px; font-size:.9rem; }
+.staff-nav a[aria-current] { background:#eed8be; font-weight:750; }
+.staff-dashboard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.staff-dashboard .panel { display:flex; flex-direction:column; gap:10px; }
+.record-section h2 { margin-bottom:16px; }
+.record-list { display:grid; gap:5px; padding:0; list-style:none; }
+.record-list li { border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; padding:7px 0; gap:5px; }
+.record-list li span { overflow-wrap:anywhere; }
+.staff-editor { margin-top:15px; }
+.staff-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; margin:16px 0; }
+.staff-fields .wide,.staff-fields fieldset,.staff-fields figure { grid-column:1/-1; }
+.staff-fields textarea { min-height:90px; font:inherit; border:1px solid #bca88f; background:#fffaf0; color:var(--ink); padding:9px; resize:vertical; }
+.staff-fields fieldset { padding:10px; border:1px solid var(--line); min-width:0; }
+.staff-fields legend { font-weight:750; }
+.staff-fields figure { padding:0; margin:0; }
+.staff-fields img { display:block; width:min(100%,360px); max-height:165px; object-fit:contain; object-position:left; }
+.stock-fields { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:9px; }
+.staff-actions { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+.staff-collection-rows { padding-left:19px; }
+.staff-collection-rows li { margin-block:6px; }
+.staff-collection-rows button { min-height:32px; margin-left:6px; }
+.staff-offer-preview { display:block; padding:10px; background:#edddc6; }
+@media(max-width:720px){
+  .staff-layout { grid-template-columns:1fr; }
+  .staff-nav { flex-direction:row; flex-wrap:wrap; }
+}
+@media(max-width:430px){
+  .staff-dashboard,.staff-fields { grid-template-columns:1fr; }
+  .stock-fields { grid-template-columns:repeat(3,1fr); }
+}
+.staff-fields details { border:1px solid var(--line); padding:10px; }
+.staff-fields details label { margin-top:9px; }

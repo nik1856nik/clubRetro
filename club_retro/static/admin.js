@@ -12,6 +12,8 @@ const labels = {
   review: "Check delivery",
   simulated: "Simulated",
 };
+const fulfillmentLabels = {new:"New",processing:"Processing",shipped:"Shipped",cancelled:"Cancelled"};
+const nextStates = {new:["processing","cancelled"], processing:["shipped","cancelled"]};
 let offset = 0;
 
 function status(message) {
@@ -32,7 +34,7 @@ function renderList(orders) {
     row.href = `/admin/orders/${order.ref}`;
     const identity = element("div", "", "order-identity");
     identity.append(
-      element("strong", order.ref),
+      element("strong", `${order.ref} · ${fulfillmentLabels[order.fulfillment_status]}`),
       element("time", new Date(order.created_at * 1000).toLocaleString("en-IN"), "muted"),
     );
     row.append(identity, element("span", money(order.subtotal_paise + order.shipping_paise)),
@@ -60,7 +62,11 @@ function renderDetail(order) {
     `${labels[order.alert_status]} · ${order.attempts} ${order.attempts === 1 ? "attempt" : "attempts"}`;
   byId("alert-error").textContent = order.last_error ?? "";
   byId("alert-id").textContent = order.message_id ? `Message ID ${order.message_id}` : "";
-  byId("retry").hidden = order.alert_status !== "failed";
+  const states = nextStates[order.fulfillment_status] || [];
+  byId("fulfillment-status").textContent = fulfillmentLabels[order.fulfillment_status];
+  byId("next-status").replaceChildren(new Option("Choose status",""), ...states.map((value) => new Option(fulfillmentLabels[value], value)));
+  byId("fulfillment-form").hidden = !states.length;
+  byId("retry").hidden = order.alert_status !== "failed" || order.fulfillment_status === "cancelled";
 }
 
 async function load() {
@@ -122,6 +128,16 @@ byId("retry").addEventListener("click", async (event) => {
   } finally {
     button.disabled = false;
   }
+});
+
+byId("fulfillment-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const next = byId("next-status").value;
+  if (next === "cancelled" && !window.confirm("Cancel this order and return its jerseys to stock?")) return;
+  try {
+    await api(`${BASE}/orders/${reference}/fulfillment`,"PUT",{status:next});
+    await load();
+  } catch (error) { status(error.message); }
 });
 
 byId("refresh-list").addEventListener("click", load);

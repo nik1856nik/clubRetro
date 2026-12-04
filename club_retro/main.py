@@ -10,7 +10,7 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException, Path as RoutePath, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -18,6 +18,7 @@ from .config import Settings
 from .database import Database
 from .orders import Checkout, OrderConflict, catalog, order_detail, place_order, receipt_for_key, recent_orders
 from .whatsapp import record_statuses, retry_failed
+from .store_routes import add_store_routes
 
 STATIC = Path(__file__).with_name("static")
 COOKIE = "club_retro_staff"
@@ -38,7 +39,7 @@ class ReceiptLookup(BaseModel):
 def create_app(settings=None):
     settings = (settings or Settings.from_env()).validate()
     db = Database(settings)
-    app = FastAPI(title="Club Retro Checkout", docs_url=None,
+    app = FastAPI(title="Club Retro", docs_url=None,
                   redoc_url=None, openapi_url=None if settings.production else "/openapi.json")
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -48,7 +49,7 @@ def create_app(settings=None):
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         )
         if not request.url.path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
@@ -80,9 +81,29 @@ def create_app(settings=None):
                     return
         raise HTTPException(401, "Staff sign-in is required.")
 
+    add_store_routes(app, db, require_admin, require_origin)
+
     @app.get("/", include_in_schema=False)
-    def home():
-        return RedirectResponse("/checkout")
+    @app.get("/shop", include_in_schema=False)
+    @app.get("/featured", include_in_schema=False)
+    @app.get("/featured/{slug}", include_in_schema=False)
+    @app.get("/collections", include_in_schema=False)
+    @app.get("/collections/{slug}", include_in_schema=False)
+    @app.get("/products/{slug}", include_in_schema=False)
+    @app.get("/about", include_in_schema=False)
+    @app.get("/cart", include_in_schema=False)
+    @app.get("/saved", include_in_schema=False)
+    @app.get("/search", include_in_schema=False)
+    def storefront(slug: str | None = None):
+        return FileResponse(STATIC / "storefront.html")
+
+    @app.get("/admin", include_in_schema=False)
+    @app.get("/admin/jerseys", include_in_schema=False)
+    @app.get("/admin/collections", include_in_schema=False)
+    @app.get("/admin/banners", include_in_schema=False)
+    @app.get("/admin/offers", include_in_schema=False)
+    def staff_store():
+        return FileResponse(STATIC / "staff.html")
 
     @app.get("/checkout", include_in_schema=False)
     def checkout_page():
