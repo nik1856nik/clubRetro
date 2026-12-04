@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff orders | Club Retro</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/admin.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <img src="/static/assets/club-retro-logo.png" alt="Club Retro" width="84" height="65">
+      <a class="quiet-link" href="/checkout">Checkout</a>
+    </div>
+  </header>
+  <main class="page">
+    <div class="page-heading heading-row">
+      <h1>Staff orders</h1>
+      <button class="secondary" id="logout" type="button" hidden>Sign out</button>
+    </div>
+    <p id="admin-status" class="feedback" role="status">Loading orders…</p>
+    <section class="panel login-panel" id="login-panel" aria-labelledby="login-title" hidden>
+      <h2 id="login-title">Staff sign-in</h2>
+      <form id="login-form">
+        <label>Staff password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+        <button class="primary" type="submit">Sign in</button>
+      </form>
+    </section>
+    <section class="panel order-panel" id="orders-list" aria-label="Recent orders" hidden>
+      <div class="heading-row">
+        <h2>Recent orders</h2>
+        <button class="secondary" id="refresh-list" type="button">Refresh</button>
+      </div>
+      <p id="no-orders" hidden>No orders yet.</p>
+      <div id="order-rows"></div>
+      <div class="pager">
+        <button class="secondary" id="previous" type="button" disabled>Previous</button>
+        <button class="secondary" id="next" type="button" disabled>Next</button>
+      </div>
+    </section>
+    <section class="panel order-panel" id="order-detail" aria-label="Order details" hidden>
+      <a class="quiet-link" href="/admin/orders">Back to orders</a>
+      <div class="heading-row order-heading">
+        <h2 id="order-ref"></h2>
+        <button class="secondary" id="refresh-detail" type="button">Refresh</button>
+      </div>
+      <div class="order-info">
+        <div><h3>Deliver to</h3><address id="customer"></address></div>
+        <div><h3>Jerseys</h3><ul id="items"></ul><strong id="order-total"></strong></div>
+      </div>
+      <div class="alert-info">
+        <h3>WhatsApp alert</h3>
+        <p id="alert-status"></p>
+        <p id="alert-error" class="muted"></p>
+        <p id="alert-id" class="muted metadata"></p>
+        <button id="retry" class="secondary" type="button" hidden>Retry failed alert</button>
+      </div>
+    </section>
+    <noscript><p>Enable JavaScript to view orders.</p></noscript>
+  </main>
+</body>
+</html>

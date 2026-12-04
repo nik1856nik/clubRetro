@@ -1,0 +1,120 @@
+:root {
+  color-scheme: light;
+  --ink: #302218;
+  --muted: #645144;
+  --paper: #eee0c9;
+  --panel: #fff5e3;
+  --line: #d9c5ac;
+  --wine: #801d29;
+  --focus: #7b1b26;
+  --serif: Georgia, "Times New Roman", serif;
+  font: 16px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { min-height: 100vh; margin: 0; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-family: var(--serif); font-weight: 400; }
+h1 { font-size: clamp(2.75rem, 6.4vw, 5.5rem); letter-spacing: -.06em; line-height: .98; }
+h2 { font-size: 1.7rem; letter-spacing: -.025em; }
+h3 { font-size: 1.04rem; }
+a { color: var(--wine); }
+
+.masthead {
+  background: #d1a778 url("/static/assets/homepage-background.png") center 16% / cover;
+  border-bottom: 1px solid #a9764b;
+}
+.masthead-inner, .page { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+.masthead-inner { display: flex; align-items: center; justify-content: space-between; min-height: 82px; }
+.masthead img { object-fit: contain; }
+.quiet-link { font-size: .85rem; color: #52131b; text-underline-offset: .2em; font-weight: 650; }
+.masthead .quiet-link { background: var(--panel); border: 1px solid #b28b68; padding: 8px 11px; }
+.page { padding-block: clamp(26px, 4vw, 63px) 60px; }
+.page-heading { margin-bottom: clamp(24px, 4vw, 43px); }
+.heading-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.checkout-grid { display: grid; grid-template-columns: minmax(0, 1.37fr) minmax(0, 1fr); gap: 22px; align-items: start; grid-template-areas: "delivery summary"; }
+.delivery-panel { grid-area: delivery; }
+.summary-panel { grid-area: summary; }
+.panel { background: var(--panel); border: 1px solid var(--line); padding: clamp(18px, 3vw, 32px); box-shadow: 0 3px 15px #3d24150a; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 19px; }
+.full { grid-column: 1 / -1; }
+label { display: grid; gap: 5px; font-size: .86rem; font-weight: 650; min-width: 0; }
+input, select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 1px solid #bca88f;
+  border-radius: 2px;
+  padding: 8px 10px;
+  font: inherit;
+}
+input[aria-invalid="true"] { border-color: var(--wine); }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.payment { margin-block: 28px 18px; border-top: 1px solid var(--line); padding-top: 18px; }
+.payment p { margin-top: 8px; }
+.payment span { display: block; color: var(--muted); font-size: .87rem; }
+
+button { border-radius: 2px; min-height: 43px; padding: 8px 15px; font: 650 .86rem/1.25 system-ui, sans-serif; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+.primary { background: var(--wine); color: #fff7e7; border: 1px solid var(--wine); min-width: 155px; }
+.primary:hover:enabled { background: #63131c; }
+.secondary { background: transparent; color: var(--wine); border: 1px solid #a87b6b; }
+.secondary:hover:enabled { background: #f2e1c9; }
+.text-button { color: var(--wine); text-decoration: underline; text-underline-offset: .18em; border: 0; padding: 3px; background: transparent; }
+.feedback { margin: 12px 0; min-height: 1em; font-size: .87rem; color: var(--muted); }
+.feedback:empty { display: none; }
+.error { color: #711725; background: #f8e4dd; border-left: 3px solid var(--wine); padding: 8px 12px; }
+.muted { color: var(--muted); font-size: .86rem; }
+.picker { margin-top: 18px; }
+.picker-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 6px; }
+#product-price { margin: 5px 0 0; }
+.cart { margin-top: 18px; }
+.cart-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding-block: 13px; border-top: 1px solid var(--line); }
+.cart-description { display: grid; }
+.quantity-control { display: flex; gap: 10px; align-items: center; }
+.quantity-control select { width: auto; min-width: 48px; min-height: 34px; padding: 3px 4px; }
+.totals { margin: 17px 0 0; font-size: .9rem; }
+.totals > div { display: flex; gap: 10px; justify-content: space-between; padding-block: 6px; }
+dd { margin: 0; text-align: right; white-space: nowrap; }
+.grand { font-weight: 750; border-top: 1px solid var(--line); margin-top: 7px; }
+.confirmation { max-width: 560px; }
+.confirmation p { margin-top: 6px; color: var(--muted); }
+.confirmation button { margin-top: 20px; }
+.login-panel { max-width: 440px; }
+.login-panel label { margin-block: 17px; }
+.order-panel { max-width: 870px; }
+.order-heading { margin-block: 16px 18px; }
+.order-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(100px, auto);
+  gap: 10px 14px; align-items: center; padding: 13px 0; color: var(--ink);
+  border-bottom: 1px solid var(--line); text-decoration: none;
+}
+.order-row:hover { color: var(--wine); }
+.order-identity { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.status-chip { justify-self: end; padding: 3px 8px; font-weight: 650; font-size: .8rem; border: 1px solid #d1bca4; border-radius: 2px; }
+.delivered { color: #28553b; }
+.failed, .review { color: #801d29; }
+.pager { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.order-info { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; overflow-wrap: anywhere; }
+address { display: grid; font-style: normal; margin-top: 8px; }
+.order-info ul { padding-left: 18px; margin: 8px 0; }
+.alert-info { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+.alert-info p { margin-top: 6px; }
+.alert-info p:empty { display: none; }
+.alert-info button { margin-top: 10px; }
+.metadata { overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  .masthead-inner, .page { width: calc(100% - 28px); }
+  .checkout-grid { grid-template-columns: 1fr; grid-template-areas: "summary" "delivery"; }
+}
+@media (max-width: 390px) {
+  .form-grid, .order-info { grid-template-columns: 1fr; }
+  .order-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .status-chip { justify-self: start; }
+}

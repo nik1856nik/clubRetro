@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout | Club Retro</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/checkout.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <img src="/static/assets/club-retro-logo.png" alt="Club Retro" width="84" height="65">
+      <a class="quiet-link" href="/admin/orders">Staff orders</a>
+    </div>
+  </header>
+  <main class="page">
+    <div class="page-heading"><h1>Checkout</h1></div>
+    <div id="checkout" class="checkout-grid">
+      <section class="panel summary-panel" aria-labelledby="summary-title">
+        <h2 id="summary-title">Order summary</h2>
+        <div class="picker">
+          <label for="product">Jersey and size</label>
+          <div class="picker-row">
+            <select id="product" disabled><option value="">Loading sizes…</option></select>
+            <button id="add" class="secondary" type="button" disabled>Add</button>
+          </div>
+          <p id="product-price" class="feedback" aria-live="polite"></p>
+        </div>
+        <p id="cart-message" class="feedback" role="status">Loading the catalog…</p>
+        <div id="cart" class="cart"></div>
+        <dl class="totals">
+          <div><dt>Subtotal</dt><dd id="subtotal">—</dd></div>
+          <div><dt>Delivery</dt><dd id="delivery">—</dd></div>
+          <div class="grand"><dt>Total due on delivery</dt><dd id="total">—</dd></div>
+        </dl>
+      </section>
+      <section class="panel delivery-panel" aria-labelledby="delivery-title">
+        <h2 id="delivery-title">Delivery details</h2>
+        <form id="checkout-form">
+          <div class="form-grid">
+            <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="100"></label>
+            <label>Phone number<input name="phone" type="tel" autocomplete="tel" required minlength="8" maxlength="24" placeholder="+91"></label>
+            <label class="full">Street address<input name="address" autocomplete="street-address" required minlength="5" maxlength="240"></label>
+            <label>City<input name="city" autocomplete="address-level2" required minlength="2" maxlength="80"></label>
+            <label>State<input name="state" autocomplete="address-level1" required minlength="2" maxlength="80"></label>
+            <label>PIN code<input name="pin" inputmode="numeric" autocomplete="postal-code" required pattern="[1-9][0-9]{5}" maxlength="6"></label>
+          </div>
+          <div class="payment">
+            <h2>Payment</h2>
+            <p><strong>Cash on delivery</strong> <span>Pay when your order arrives.</span></p>
+          </div>
+          <p id="already-open" class="feedback" hidden>
+            Checking whether a previous checkout finished.
+          </p>
+          <p id="checkout-error" class="feedback error" role="alert" hidden></p>
+          <button class="primary" id="place" type="submit" disabled>Place order</button>
+        </form>
+      </section>
+    </div>
+    <section class="panel confirmation" id="confirmation" aria-labelledby="confirmed-title" hidden>
+      <h2 id="confirmed-title" tabindex="-1">Order placed</h2>
+      <p>Keep this reference for your delivery.</p>
+      <dl class="totals">
+        <div><dt>Order reference</dt><dd id="receipt-ref"></dd></div>
+        <div class="grand"><dt>Due on delivery</dt><dd id="receipt-total"></dd></div>
+      </dl>
+      <button class="secondary" id="start-again" type="button">Start a new order</button>
+    </section>
+    <noscript><p>Enable JavaScript to place your order.</p></noscript>
+  </main>
+</body>
+</html>
