@@ -1,0 +1,19 @@
+Turn the attached jersey photo into a vintage football catalog cover
+for Club Retro.
+
+Show the exact jersey front-facing on a dark wooden hanger, centered
+against a textured tobacco-brown wall. Use warm directional light
+from the upper left, with a soft diagonal beam on the wall and deep
+shadows toward the right. Keep the fabric texture, stitching, and
+natural folds visible. Give the photo a warm, slightly aged finish
+while keeping the jersey’s real colors accurate.
+
+Preserve the original collar, sleeves, crest, sponsor lettering,
+stripes, and all other design details from the uploaded photo.
+Keep both sleeves and the hem inside the frame, with the jersey
+filling most of the image. Use a square 1:1 crop for the Store grid.
+
+Output a clean product photograph. Leave the heart icon, price,
+labels, and borders to the website.
+
+
