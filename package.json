@@ -21,7 +21,8 @@
     "db:retire-legacy": "node --env-file-if-exists=.env scripts/retire-legacy.js",
     "backend:start": "supabase start",
     "backend:serve": "supabase functions serve catalog-admin --env-file supabase/.env.local",
-    "backend:deploy": "supabase functions deploy catalog-admin"
+    "backend:deploy": "supabase functions deploy catalog-admin",
+    "local": "node scripts/local.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

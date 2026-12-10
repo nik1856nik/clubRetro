@@ -10,3 +10,6 @@ dist/
 .dev.vars.*
 
 supabase/.env.local
+
+# Generated local test credentials and service logs
+.local/
