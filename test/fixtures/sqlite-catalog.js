@@ -10,7 +10,7 @@ import { defaultHomeFooter, footerEmailLink, footerSocialLink } from '../../src/
 import { products as seedProducts } from '../../src/data/products.js';
 
 import { CatalogError, text, productFields, featuredFields, footerFields, bannerFromRow,
-  bannerFields, imageExtension, seeds, bundledPhotos, toProduct } from '../../server/catalog-fields.js';
+  bannerFields, imageExtension, seeds, bundledPhotos, toProduct } from '../../supabase/functions/_shared/catalog-fields.js';
 export function openCatalog(directory) {
   const uploads = join(directory, 'uploads');
   mkdirSync(uploads, { recursive: true, mode: 0o700 });

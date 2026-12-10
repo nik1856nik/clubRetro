@@ -1,9 +1,9 @@
-import { availabilityLabels, maxPhotoBytes, maxPhotos } from '../src/data/catalog-format.js';
+import { availabilityLabels, maxPhotoBytes, maxPhotos } from './catalog-format.js';
 import {
   bannerButtonPositions, bannerButtonTextLimit, bannerLabelLimit, bannerTitleLimit, defaultHomeBanner, maxBannerTimerMs,
-} from '../src/data/home-banner.js';
-import { defaultHomeFooter, footerEmailLink, footerSocialLink } from '../src/data/home-footer.js';
-import { products as seedProducts } from '../src/data/products.js';
+} from './home-banner.js';
+import { defaultHomeFooter, footerEmailLink, footerSocialLink } from './home-footer.js';
+import { products as seedProducts } from './products.js';
 
 export const seeds = new Map(seedProducts.map((product) => [product.path.split('/').at(-1), product]));
 export const bundledPhotos = new Set(seedProducts.flatMap(({ photos }) => Object.values(photos)));
@@ -195,12 +195,14 @@ export function bannerFields(input, isUpload, findPublication, findFilter, previ
 }
 
 export function imageExtension(bytes) {
-  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) &&
-    bytes.toString('ascii', 12, 16) === 'IHDR' && bytes.readUInt32BE(16) && bytes.readUInt32BE(20)) return 'png';
-  if (bytes.length >= 8 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
-    bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9) return 'jpeg';
-  if (bytes.length >= 20 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP' &&
-    bytes.readUInt32LE(4) + 8 === bytes.length && ['VP8 ', 'VP8L', 'VP8X'].includes(bytes.toString('ascii', 12, 16))) return 'webp';
+  const ascii = (start, end) => String.fromCharCode(...bytes.subarray(start, end));
+  const uint32 = (offset, littleEndian = false) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(offset, littleEndian);
+  if (bytes.length >= 24 && [137,80,78,71,13,10,26,10].every((value,i) => bytes[i] === value) &&
+    ascii(12,16) === 'IHDR' && uint32(16) && uint32(20)) return 'png';
+  if (bytes.length >= 8 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 &&
+    bytes.at(-2) === 255 && bytes.at(-1) === 217) return 'jpeg';
+  if (bytes.length >= 20 && ascii(0,4) === 'RIFF' && ascii(8,12) === 'WEBP' &&
+    uint32(4,true)+8 === bytes.length && ['VP8 ','VP8L','VP8X'].includes(ascii(12,16))) return 'webp';
   return null;
 }
 

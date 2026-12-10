@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import HomeBanner from '../components/HomeBanner.jsx';
-import { requestJSON } from '../data/api.js';
+import { requestJSON, watchOwnerSession } from '../data/api.js';
+import { photoPreview, usePhotoRefresh } from '../data/photos.js';
 import { availabilityLabels, imageTypes, maxPhotoBytes, maxPhotos, storeFilterNameLimit } from '../data/catalog-format.js';
 import {
   bannerButtonPositions, bannerButtonTextLimit, bannerLabelLimit, bannerTitleLimit, bannerWithoutJersey, defaultHomeBanner, maxBannerTimerMs,
@@ -44,10 +45,6 @@ function write(path, method, data) {
       body: JSON.stringify(data),
     }),
   });
-}
-
-function photoPreview(url) {
-  return url.startsWith('/uploads/') ? url.replace('/uploads/', admin + '/photos/') : url;
 }
 
 async function uploadPhoto(file) {
@@ -232,16 +229,19 @@ export default function AdminPage({ onChange }) {
   const editedProduct = products.find((product) => product.slug === draft.slug);
   const originalFeaturedCover = editedProduct?.originalFeaturedCover;
 
+  usePhotoRefresh({ products, draft, banner });
+
+  useEffect(() => watchOwnerSession(setSession, (failure) => {
+    setSession({ authenticated: false, configured: true });
+    setError(failure.message);
+  }), []);
+
   useEffect(() => {
-    const controller = new AbortController();
-    requestJSON(admin + '/session', { signal: controller.signal }).then(setSession).catch((failure) => {
-      if (failure.name !== 'AbortError') {
-        setSession({ authenticated: false, configured: false });
-        setError(failure.message);
-      }
-    });
-    return () => controller.abort();
-  }, []);
+    if (session?.authenticated) return;
+    setProducts([]); setFilters(null); setFilterDraft({ id: null, name: '' });
+    setDraft(draftFor()); setFooter(null); setBanner(null); setHasBanner(false);
+    setConfirmation(null); setEditor('jerseys');
+  }, [session?.authenticated]);
 
   useEffect(() => {
     if (!session?.authenticated) return;
@@ -581,11 +581,11 @@ export default function AdminPage({ onChange }) {
       {!session ? <p role="status">Checking sign-in…</p> : !session.authenticated ? (
         session.configured ? (
           <form className="admin-form admin-login" onSubmit={signIn}>
-            <label>Username<input name="username" autoComplete="username" required /></label>
-            <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+            <label htmlFor="owner-email">Email<input id="owner-email" name="email" type="email" autoComplete="username" spellCheck={false} required /></label>
+            <label htmlFor="owner-password">Password<input id="owner-password" name="password" type="password" autoComplete="current-password" required /></label>
             <button className="button button-red" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
-        ) : !error && <p>Set the admin credentials on the server to enable sign-in.</p>
+        ) : !error && <p>Configure the Supabase connection to enable sign-in.</p>
       ) : editor === 'filters' && filters ? (
         <div className="admin-layout">
           <aside className="admin-catalog" aria-label="Store filters">

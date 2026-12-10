@@ -1,4 +1,4 @@
-import { seeds } from '../server/catalog-fields.js';
+import { seeds } from '../supabase/functions/_shared/catalog-fields.js';
 import { withDatabase } from './db.js';
 
 export async function seed(db) {

@@ -18,7 +18,10 @@ export default function useCatalog() {
   useEffect(() => {
     const controller = new AbortController();
     reload(controller.signal);
-    return () => controller.abort();
+    const timer = setInterval(() => reload(controller.signal), 240000);
+    const visible = () => { if (document.visibilityState === 'visible') reload(controller.signal); };
+    document.addEventListener('visibilitychange', visible);
+    return () => { controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', visible); };
   }, [reload]);
 
   return { ...catalog, reload };

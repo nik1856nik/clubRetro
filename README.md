@@ -1,80 +1,81 @@
 # Club Retro
 
-React 19 + Vite storefront with an Express 5 API, Supabase PostgreSQL, and private Supabase Storage. Cloudflare Workers serves the API and static frontend from one address. Checkout opens WhatsApp; no payment gateway is involved.
+A React/Vite jersey storefront hosted as static assets on Cloudflare. **Supabase handles the entire backend**: Auth, PostgreSQL/Data API, private Storage, and an owner-only Edge Function. There is no Express server, Cloudflare API Worker, Hyperdrive connection, or payment gateway. Checkout opens WhatsApp.
 
-## Requirements
+## Architecture
 
-- Node.js 22.13 or later and npm.
-- Cloudflare **Workers Free** and **Supabase Free** accounts.
-- An existing Git repository for optional automatic deployment.
+- Visitors call the narrow `get_catalog()` Data API function for published products, filters, footer, and the active banner.
+- The owner signs in with Supabase Auth using email/password. A private database allowlist controls who may edit; an ordinary authenticated account has no admin access.
+- The `catalog-admin` Edge Function verifies the access token with Auth, checks the allowlist, validates input, and invokes service-only transactional database functions.
+- Image uploads go directly to signed Supabase Storage URLs. The Edge Function checks file size and signature before registering the image. The bucket stays private.
+- Existing `/uploads/...` values remain logical image references in the database. React resolves them into five-minute signed URLs for display, refreshing before expiry and when the tab resumes. They are not HTTP routes on Cloudflare and are never replaced by signed URLs in saved records.
+- The cart remains in browser localStorage. WhatsApp messages and product routes remain unchanged.
 
-The production runtime never opens SQLite or saves uploads to local disk. SQLite is used only by the one-time importer and regression-test fixtures.
+## Requirements and configuration
 
-## 1. Install and configure
+Use Node.js 22.13 or later, npm, a Supabase Free project, and Cloudflare Workers Free. Docker is needed only for the full local Supabase integration tests.
 
 ```sh
 npm ci
 ```
 
-If you do not already have `.env`, copy `.env.example` to `.env`. If one exists, add the new settings without replacing your existing owner credentials or WhatsApp number.
+Copy `.env.example` to `.env` only if you do not already have one. Otherwise add the new settings without overwriting existing local values.
 
-Create a Supabase Free project, choose a nearby region, and save its database password. In its Connect dialog, find the database connection strings. Local migration commands can use the session-pooler URL if your network lacks IPv6; Hyperdrive will use the direct endpoint later.
-
-| Setting | Where used |
+| Setting | Purpose |
 | --- | --- |
-| `MIGRATION_DATABASE_URL` | Local commands only: schema-owner PostgreSQL URL, typically Supabase's `postgres` role |
-| `APP_DATABASE_PASSWORD` | Local role provisioning only: unique password, at least 20 characters |
-| `DATABASE_URL` | Local Node server: URL for the limited `club_retro_app` database role |
-| `SUPABASE_URL` | Project URL, `https://PROJECT.supabase.co` |
-| `SUPABASE_SECRET_KEY` | Server-only secret API key from Supabase Settings → API Keys |
-| `SUPABASE_STORAGE_BUCKET` | `catalog-images` |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Existing owner login; both must be configured |
-| `WHATSAPP_BUSINESS_NUMBER` | Country code and number, digits only, without `+` |
-| `ADMIN_SECURE_COOKIES` | `false` for local HTTP, `true` online |
-| `DATA_DIR` | Source SQLite directory for import only; default `./data` |
-| `HOST`, `PORT` | Local Node server; defaults `0.0.0.0:3001` |
+| `VITE_SUPABASE_URL` | Public Supabase project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Public publishable key, safe for the browser |
+| `VITE_WHATSAPP_BUSINESS_NUMBER` | Country code + number, digits only, no `+` |
+| `MIGRATION_DATABASE_URL` | Local maintenance only: schema-owner PostgreSQL connection |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Local import/Storage setup/cleanup only; privileged |
+| `SUPABASE_STORAGE_BUCKET` | Keep `catalog-images`; access policies use this bucket name |
+| `OWNER_USER_ID` | Auth UUID used by the explicit owner-allowlist setup command |
+| `DATA_DIR` | Read-only SQLite source directory for an optional one-time import |
 
-URL-encode special characters in database passwords. For hosted Node connections use `sslmode=verify-full`; supply your Supabase CA through Node's `NODE_EXTRA_CA_CERTS` if required by your project's certificate chain. Never disable certificate verification. The database connection to Hyperdrive inside the Worker uses its binding; Hyperdrive handles the origin connection and TLS separately.
+Only the `VITE_` settings go into the React build. Never prefix privileged keys/passwords with `VITE_`, commit them, or add them to Cloudflare's static assets. Vite values are substituted **at build time**, so rebuild when they change.
 
-Never commit `.env` or `.dev.vars`. Never prefix secrets with `VITE_`: that would expose them in the frontend. No Supabase secret key or database password belongs in the browser.
+URL-encode database passwords in connection strings. Hosted maintenance connections should use verified TLS (`sslmode=verify-full`); supply the project's CA via `NODE_EXTRA_CA_CERTS` if its certificate chain requires it. Use Supabase's session-pooler URL locally if your network cannot reach the direct IPv6 endpoint. No database connection string is needed in the deployed frontend or Edge Function.
 
-## 2. Create the schema, limited role, and Storage bucket
+## Set up Supabase
 
-With the owner connection and Supabase settings in `.env`:
+1. Create a **Free** Supabase project and obtain the public project URL/publishable key, privileged secret key, and schema-owner database connection.
+2. Back up the current PostgreSQL database and Storage objects before changing an existing installation. Pause old admin writes during the cutover.
+3. Apply the repository's versioned migrations and configure Storage:
 
-```sh
-npm run db:migrate
-npm run db:role
-npm run storage:setup
-```
+   ```sh
+   npm run db:migrate
+   npm run storage:setup
+   ```
 
-`db:migrate` applies checksummed, versioned SQL files transactionally. It does not seed products. `db:role` creates/updates `club_retro_app`, granting only runtime table/sequence access. Running it again rotates that role's password to `APP_DATABASE_PASSWORD`; update local/Hyperdrive credentials accordingly.
+   Migrations are maintained in the root `migrations/` directory and tracked by checksums in `club_retro.schema_migrations`. Continue using `db:migrate`; do not run `supabase db push` expecting it to apply these files. The original migration stays immutable, and the second migration adds the Supabase backend without changing existing product rows or image references.
 
-Application tables are in the private `club_retro` schema. **Do not add this schema to Supabase's exposed Data API schemas**, or grant it to `anon`/`authenticated`. The server accesses it directly as the limited database role. The browser does not query Supabase tables directly.
+4. In **Supabase Auth → Users**, manually add the owner with an email/password and mark the email confirmed. Copy its UUID into local `OWNER_USER_ID`, then run:
 
-`storage:setup` creates or updates a **private** `catalog-images` bucket, restricted to JPEG, PNG, and WebP, maximum 5 MiB per image. Do not make it public. There are no anonymous upload/list/download policies; the backend issues scoped signed URLs after checking owner/publication access.
+   ```sh
+   npm run owner:set
+   ```
 
-Update local `DATABASE_URL` to use `club_retro_app` and its password. When using Supabase's session pooler locally, follow its username format (`club_retro_app.PROJECT_REF`). Keep the schema-owner credentials out of the deployed Worker.
+   This sets the single authorized owner and removes any previous owner from the allowlist. It never trusts user-editable metadata. Reset the owner's password through Supabase's dashboard/admin tools when necessary; this storefront does not depend on a custom SMTP service or public signup flow.
 
-## 3. Import existing data before seeding
+5. In hosted Auth settings, **disable new user registration** and anonymous sign-ins; leave email/password login enabled. Set the site URL to the deployed frontend address. Local CLI configuration already disables registration. Existing custom username/password cookies are not migrated; sign in with the confirmed Auth account.
+6. Keep `club_retro` out of the Data API's exposed schemas. Expose `public` only for the narrow functions. Private tables have default-deny RLS and no browser table grants. Do not add permissive policies or grant browser roles access to the service-only functions.
 
-Stop admin edits while making the final backup/import. With the old server stopped, copy the **entire** `data/` directory to a backup location, including uploaded images and any SQLite WAL files. Do not delete or overwrite the original.
+The Storage bucket must remain **private**, with JPEG/PNG/WebP restrictions and a 5 MiB maximum. Read policies allow the owner to preview images and visitors to sign/download only validated images referenced by published products or the active banner. There are no direct browser upload/update/delete policies: use the signed-upload workflow.
 
-Validate the SQLite source without changing it or connecting to Supabase:
+The second migration changes permissions to the new model; do not expect the previous Express backend to keep working during cutover.
+
+## Preserve existing data
+
+If the previous migration already imported PostgreSQL data, **do not reimport it**. Apply the new migration and keep the existing rows and Storage files.
+
+For a source still using SQLite, stop the old server and back up the entire `data/` directory, including any SQLite WAL files and uploaded images. Before seeding the target:
 
 ```sh
 npm run db:import -- --check
-```
-
-Import to the empty PostgreSQL schema and copy registered images into Storage:
-
-```sh
 npm run db:import
 ```
 
-The importer preserves product URLs/order, filters and IDs, publication state, price/size data, gallery order, footer/banner settings, and deleted slug reservations. It checks imported records and image checksums, resets ID sequences, and stores a completion report. Old sessions are not imported.
-
-It refuses a non-empty target or a second completed import. If an interrupted import left Storage objects behind, rerunning accepts those objects only when their checksums match; it never overwrites them. PostgreSQL changes roll back on failure. Local source data stays untouched.
+The check opens SQLite read-only. The import preserves product URLs/order, filter IDs, prices, size guides, photo order, settings, and deleted-slug reservations. It verifies database records and image checksums and refuses to overwrite a non-empty target or repeat a completed import. Partial Storage copies are accepted on retry only when checksums match. The local source is untouched.
 
 After importing, or for a fresh catalog without an import:
 
@@ -82,124 +83,101 @@ After importing, or for a fresh catalog without an import:
 npm run db:seed
 ```
 
-Seeding is idempotent and respects deleted-product reservations. **Do not seed before an intended import.**
+Seeding is idempotent and respects removed-product reservations. **Do not seed before an intended import.**
 
-## 4. Run locally
+## Deploy the Supabase Edge Function
 
-```sh
-npm run server
-```
-
-In a second terminal:
+Authenticate the CLI and link your project:
 
 ```sh
-npm run dev
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
 ```
 
-Vite forwards `/api` and `/uploads` to the Node server. Visit `/admin` to sign in. Alternatively, run `npm run build` then `npm start` to serve the built app locally.
+Copy `supabase/functions.env.example` to the ignored `supabase/.env.production` and fill in:
 
-## 5. Configure Cloudflare Workers and Hyperdrive
+```dotenv
+CATALOG_SUPABASE_SECRET_KEY=<server-only Supabase secret key>
+ALLOWED_ORIGINS=https://YOUR_SITE.YOUR_ACCOUNT.workers.dev
+CATALOG_PUBLIC_URL=https://YOUR_PROJECT.supabase.co
+```
 
-Keep the Cloudflare account on Workers **Free**; this application requires no paid Workers plan, R2 bucket, or other provider.
+Use exact frontend origins without trailing slashes. A comma-separated list can include local development origins while testing. CORS is checked separately from token/owner authorization.
 
-Authenticate locally:
+Upload the secrets from the file so their values do not appear in shell history:
 
 ```sh
-npx wrangler login
+npx supabase secrets set --env-file supabase/.env.production
+npm run backend:deploy
 ```
 
-In Cloudflare's Hyperdrive dashboard, create a configuration:
+The function is configured with gateway `verify_jwt=false` because it explicitly verifies every access token through Auth before any privileged action. Do not remove the handler's token/owner checks. The function supports POST operations and OPTIONS preflight; no public admin mutation is available.
 
-- Origin: Supabase's **direct** PostgreSQL endpoint, port `5432`, database `postgres`.
-- Username: `club_retro_app`; password: the value used by `db:role`.
-- Require TLS and validate the origin certificate.
-- **Disable query caching**, so sessions, drafts, and publication changes are read immediately.
+Service-only database functions have fixed search paths and explicit grants. They recheck photo/filter/publication references under the catalog transaction lock, preventing stale validation snapshots or simultaneous slug creation from breaking integrity.
 
-Hyperdrive provides pooling; do not put the Supabase transaction/session pooler in front of it. Copy the resulting configuration ID into the `hyperdrive[0].id` placeholder in `wrangler.jsonc`.
+## Deploy React to Cloudflare Free
 
-Set the following non-secret values in `wrangler.jsonc` under `vars`:
-
-```json
-{
-  "SUPABASE_URL": "https://YOUR_PROJECT.supabase.co",
-  "SUPABASE_STORAGE_BUCKET": "catalog-images",
-  "WHATSAPP_BUSINESS_NUMBER": "YOUR_COUNTRY_CODE_AND_NUMBER",
-  "ADMIN_SECURE_COOKIES": "true"
-}
-```
-
-Save each secret using the interactive prompt, so it does not appear in command history:
-
-```sh
-npx wrangler secret put SUPABASE_SECRET_KEY
-npx wrangler secret put ADMIN_USERNAME
-npx wrangler secret put ADMIN_PASSWORD
-```
-
-Do not deploy `MIGRATION_DATABASE_URL`, `APP_DATABASE_PASSWORD`, or your schema-owner credentials. The deployed Worker uses the Hyperdrive binding instead of `DATABASE_URL`.
-
-The Worker configuration routes `/api`, `/api/*`, `/uploads`, and `/uploads/*` to Express; other routes/assets use static asset serving with React's SPA fallback. Requests for missing API endpoints return JSON 404s, not HTML.
-
-## 6. Check and deploy
+Set the three `VITE_` variables locally or in Cloudflare's build environment, then:
 
 ```sh
 npm test
-npm run worker:check
+npm run site:check
+npx wrangler login
 npm run deploy
 ```
 
-`worker:check` builds and bundles without publishing. `deploy` publishes the app and assets to the free `workers.dev` address printed by Wrangler. A custom domain is optional and not included in the zero-cost setup.
+`site:check` builds React and runs a deployment dry run. The configuration contains static assets and SPA fallback only: no Worker entrypoint, Node compatibility, backend bindings, Hyperdrive, or Cloudflare secrets. Use the free `workers.dev` subdomain; buying a domain is optional.
 
-For automatic deployment, connect the Git repository in Cloudflare Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command. Keep production secrets in the production Worker. Leave automatic preview deployments disabled until a separate test database/bucket and credentials are configured.
+For Git-based deployment, connect the repository in Cloudflare Workers Builds, use `npm run build` as the build command and `npx wrangler deploy` as the deploy command, and add only the public `VITE_` build variables. Do not connect previews to production owner credentials. Deploy previews against a separate local/test backend, or leave them disabled.
 
-At the deployed address verify:
+At the deployed address check home/store/product deep links, owner login/logout, catalog edits, filters, banners/footer, image upload/preview/publication, and WhatsApp checkout. Reload and redeploy to confirm persistence. Test both an anonymous visitor and a non-owner Auth account; neither may read drafts or edit.
 
-- Home, Store, direct product URLs, and `/admin` open correctly.
-- Owner login, editing, filters, footer/banner updates, and logout work.
-- A photo up to 5 MiB uploads and previews correctly; drafts are not public.
-- Publishing exposes its photos; unpublishing prevents new public download links.
-- Cart/product inquiry links open the expected WhatsApp number and message.
-- After another deploy, catalog changes and uploaded photos persist.
-
-The browser uploads directly to a signed Supabase URL. The completion endpoint verifies the image before it can be saved. Public/admin image routes redirect to signed download URLs valid for five minutes; existing signed URLs can remain usable until expiration after unpublishing. Do not use these URLs to store permanent external references.
-
-## Tests and local Worker verification
-
-`npm test` runs the original SQLite behavioral regression suite and Storage SDK tests. The PostgreSQL integration suite runs only when `TEST_DATABASE_URL` is set. It **drops the `club_retro` schema**: point it only at a disposable test database, never production.
-
-Example isolated database:
+After the new deployment is verified, retire the former runtime role/custom sessions:
 
 ```sh
-docker run --detach --rm --name clubretro-pg-test -e POSTGRES_PASSWORD=clubretro-test -p 127.0.0.1:55432:5432 postgres:17-alpine
-TEST_DATABASE_URL=postgresql://postgres:clubretro-test@127.0.0.1:55432/postgres npm test
-docker stop clubretro-pg-test
+npm run db:retire-legacy
 ```
 
-Integration tests use real PostgreSQL with an in-memory Storage double, covering migrations, import/checksums, persistence, authorization, uploads, filters, publication, and concurrent slug allocation. Live Supabase Storage must also be checked after credentials are configured.
+Remove old Hyperdrive configuration and Cloudflare API secrets from your account if you previously created them. The legacy database tables remain inaccessible and unused so the migration is additive. A static-code rollback alone will not restore the previous backend permissions; keep a database backup for recovery and preserve the original migration commit.
 
-To run the Worker locally, set `hyperdrive[0].localConnectionString` to a disposable/local database URL and put runtime settings in an ignored `.dev.vars` file (Supabase URL/key, admin credentials, WhatsApp number, and `ADMIN_SECURE_COOKIES=false`). Never put a hosted password in tracked configuration. Run:
+## Local development and tests
+
+For a configured hosted test project, `npm run dev` is enough: React talks directly to Supabase. No local Node server is required. `npm run site:preview` previews the built static site through Cloudflare's local tooling.
+
+For isolated testing with Docker:
 
 ```sh
-npm run worker:dev
+npm run backend:start
+npm run test:integration
 ```
 
-This checks the real Workers runtime and routing. Local timings do not establish production CPU usage: after deploying, inspect Cloudflare's CPU metrics for catalog, login, save, and upload completion requests. Workers Free has a 10 ms CPU budget per request; network wait time is separate.
+The integration runner reads **local** Supabase CLI credentials without printing them, serves the actual Edge Function, and tests Auth, PostgREST, PostgreSQL, Storage, and access policies together. It **drops the local `club_retro` schema and catalog functions**; never point tests at a hosted project. Existing local catalog data must be considered disposable.
 
-## Free limits and maintenance
+The suite covers anonymous/non-owner denial, forged metadata, owner sign-in/out, publication and image privacy, verified 5 MiB uploads, invalid files, completion retries, concurrent slug allocation, filter conflicts, settings, stale-reference checks, and SQLite import/checksums. `npm test` runs unit/regression tests and skips the integration suite when local integration variables are absent.
 
-- Cloudflare static asset requests are free/unlimited; Worker invocations have a 100,000/day free allowance and a 10 ms CPU budget.
-- Hyperdrive Free allows 100,000 database statements/day; one API request can execute multiple statements.
-- Supabase Free includes a 500 MB database, 1 GB file storage, and limited egress. Projects pause after a week of inactivity. Images and downloads consume Supabase allowances.
-- Free plans can reject requests or pause service after limits are reached. No automatic paid upgrade is required by this setup. Monitor the dashboards rather than assuming free means unlimited.
+For manual development against the local stack, apply `db:migrate`/seed against its database, configure a local owner/bucket, and set the public frontend values from `npx supabase status`. Copy `supabase/functions.env.example` to ignored `supabase/.env.local`, set its local secret key and `CATALOG_PUBLIC_URL=http://127.0.0.1:54321`, and run:
 
-Periodically remove abandoned pending uploads and expired session/throttle records:
+```sh
+npm run backend:serve
+npm run dev
+```
+
+Local keys and project settings are separate from production. Stop local services with `npx supabase stop` when finished. Avoid using the CLI's database reset/push commands as a substitute for the repository's checksummed migration runner.
+
+## Free allowances and maintenance
+
+Cloudflare serves static assets without per-request backend execution or a Hyperdrive quota. Supabase Free currently includes a 500 MB database, 1 GB file storage, 50,000 monthly active users, and 500,000 monthly Edge Function invocations, with bandwidth limits. Projects pause after one week of inactivity. Keep both accounts on free plans; exhausted allowances can cause rejected requests or interrupted service rather than unlimited capacity.
+
+Storefront reads use the Data API and Storage directly; Edge invocations are for admin actions. Signed image URLs remain usable for up to five minutes after unpublishing. Inspect Supabase usage/logs after deployment and verify the hosted function's upload behavior.
+
+Periodically run:
 
 ```sh
 npm run storage:cleanup
 ```
 
-Incomplete uploads older than 24 hours are removed from Storage. Completed files remain; only their old pending-upload records are pruned. Retrying completion is supported while the pending record exists. Catalog photo records and referenced images are preserved.
+This removes incomplete uploads older than 24 hours and old pending records for completed uploads; registered photo objects remain. Invalid uploads retain their pending records until cleanup because their original signed upload URL remains valid for two hours. Retrying completion is supported while its pending record exists.
 
-Keep manual PostgreSQL exports and Storage file backups. Before schema changes, back up and apply migrations explicitly. A Cloudflare code rollback does not roll back database changes; make future migrations backward compatible. The original SQLite backup can restore the old local application, but will not contain edits made after switching online.
+Maintain manual PostgreSQL exports and Storage backups. Future migrations should be backward compatible, and schema changes require explicit deployment. The old SQLite backup cannot contain edits made after the online cutover.
 
-Official references: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [static assets](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), [Hyperdrive pricing](https://developers.cloudflare.com/hyperdrive/platform/pricing/), [Hyperdrive + Supabase](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-database-providers/supabase/), [Supabase pricing](https://supabase.com/pricing), [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
+References: [Supabase Auth](https://supabase.com/docs/guides/auth/passwords), [database function security](https://supabase.com/docs/guides/database/functions), [Storage policies](https://supabase.com/docs/guides/storage/security/access-control), [Supabase pricing](https://supabase.com/pricing), [Cloudflare Static Assets](https://developers.cloudflare.com/workers/static-assets/get-started/).

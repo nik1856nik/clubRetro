@@ -4,8 +4,8 @@ import { resolve, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { withDatabase } from './db.js';
-import { createStorage } from '../server/storage.js';
-import { bundledPhotos, seeds, imageExtension, productFields, featuredFields, footerFields, bannerFields, bannerFromRow } from '../server/catalog-fields.js';
+import { createStorage } from './storage.js';
+import { bundledPhotos, seeds, imageExtension, productFields, featuredFields, footerFields, bannerFields, bannerFromRow } from '../supabase/functions/_shared/catalog-fields.js';
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export async function readSnapshot(directory) {

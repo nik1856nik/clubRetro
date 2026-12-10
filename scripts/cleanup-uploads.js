@@ -1,5 +1,5 @@
 import { withDatabase } from './db.js';
-import { createStorage } from '../server/storage.js';
+import { createStorage } from './storage.js';
 
 const storage = createStorage({ url: process.env.SUPABASE_URL, secretKey: process.env.SUPABASE_SECRET_KEY,
   bucket: process.env.SUPABASE_STORAGE_BUCKET });
