@@ -12,9 +12,9 @@ const groups = [
 
 function sortProducts(products, sort) {
   if (sort === 'featured') return products;
-  if (sort === 'name') return [...products].sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === 'name') return products.toSorted((a, b) => a.name.localeCompare(b.name));
   const direction = sort === 'price-desc' ? -1 : 1;
-  return [...products].sort((a, b) => {
+  return products.toSorted((a, b) => {
     if (a.pricePaise == null) return b.pricePaise == null ? 0 : 1;
     if (b.pricePaise == null) return -1;
     return direction * (a.pricePaise - b.pricePaise);
@@ -144,7 +144,7 @@ export default function StorePage({ catalog }) {
             </p>
             {results.length > 0 ? (
               <div className="store-grid">
-                {results.map((product) => <ProductCard key={product.path} product={product} />)}
+                {results.map((product, index) => <ProductCard key={product.path} product={product} priority={index === 0} />)}
               </div>
             ) : <p>{emptyMessage}</p>}
           </div>

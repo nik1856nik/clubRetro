@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { CatalogError } from './catalog.js';
+import { CatalogError } from './catalog-fields.js';
 
 const cookieName = 'club_retro_admin';
 const cookiePath = '/api/admin';
@@ -10,9 +10,8 @@ function digest(value) {
   return createHash('sha256').update(value).digest();
 }
 
-export function adminAuth(catalog, { username, password, secureCookies }) {
+export function adminAuth({ username, password, secureCookies }) {
   const configured = Boolean(username && password);
-  const attempts = new Map();
   const sessionNamespace = digest(`${username}\0${password}`).toString('hex');
   const sessionKey = (token) => digest(sessionNamespace + token).toString('hex');
   const cookieOptions = (req) => ({
@@ -28,48 +27,44 @@ export function adminAuth(catalog, { username, password, secureCookies }) {
     return value && /^[a-f0-9]{64}$/.test(value) ? value : null;
   }
 
-  function isAuthenticated(req) {
+  async function isAuthenticated(req) {
     const token = tokenFrom(req);
-    return configured && Boolean(token && catalog.hasSession(sessionKey(token)));
+    return configured && Boolean(token && await req.catalog.hasSession(sessionKey(token)));
   }
 
   return {
     configured,
     isAuthenticated,
-    requireAdmin(req, res, next) {
-      if (!isAuthenticated(req)) return next(new CatalogError('Sign in to manage the catalog.', 401));
+    async requireAdmin(req, res, next) {
+      if (!await isAuthenticated(req)) return next(new CatalogError('Sign in to manage the catalog.', 401));
+      req.adminSession = sessionKey(tokenFrom(req));
       next();
     },
-    login(req, res) {
+    async login(req, res) {
       if (!configured) throw new CatalogError('Admin credentials are not configured.', 503);
       const now = Date.now();
-      for (const [ip, entry] of attempts) {
-        if (entry.expires <= now) attempts.delete(ip);
-      }
-      const ip = req.ip;
-      const attempt = attempts.get(ip);
-      if (attempt?.count >= 5) throw new CatalogError('Too many sign-in attempts. Try again in a few minutes.', 429);
+      const ip = req.trustedClientIp || req.ip;
+      if (!await req.catalog.takeLoginAttempt(ip, now, attemptWindow)) throw new CatalogError('Too many sign-in attempts. Try again in a few minutes.', 429);
 
       const suppliedName = typeof req.body?.username === 'string' ? req.body.username : '';
       const suppliedPassword = typeof req.body?.password === 'string' ? req.body.password : '';
       const userMatches = timingSafeEqual(digest(suppliedName), digest(username));
       const passwordMatches = timingSafeEqual(digest(suppliedPassword), digest(password));
       if (!userMatches || !passwordMatches) {
-        attempts.set(ip, { count: (attempt?.count ?? 0) + 1, expires: attempt?.expires ?? now + attemptWindow });
         throw new CatalogError('Incorrect username or password.', 401);
       }
 
-      attempts.delete(ip);
+      await req.catalog.clearLoginAttempts(ip);
       const previous = tokenFrom(req);
-      if (previous) catalog.revokeSession(sessionKey(previous));
+      if (previous) await req.catalog.revokeSession(sessionKey(previous));
       const token = randomBytes(32).toString('hex');
-      catalog.createSession(sessionKey(token), now + sessionLifetime);
+      await req.catalog.createSession(sessionKey(token), now + sessionLifetime);
       res.cookie(cookieName, token, { ...cookieOptions(req), maxAge: sessionLifetime });
       res.json({ authenticated: true });
     },
-    logout(req, res) {
+    async logout(req, res) {
       const token = tokenFrom(req);
-      if (token) catalog.revokeSession(sessionKey(token));
+      if (token) await req.catalog.revokeSession(sessionKey(token));
       res.clearCookie(cookieName, cookieOptions(req)).status(204).end();
     },
   };

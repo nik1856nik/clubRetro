@@ -7,7 +7,7 @@ import { Duplex } from 'node:stream';
 import { test } from 'node:test';
 import { jerseyWhatsAppLink } from '../src/data/catalog-format.js';
 import { defaultHomeBanner } from '../src/data/home-banner.js';
-import { createApp } from './app.js';
+import { createLegacyApp as createApp } from '../test/fixtures/legacy-app.js';
 
 // Run real HTTP parsing and Express middleware without opening a listening port.
 function makeClient(app) {

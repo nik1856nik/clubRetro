@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "club-retro",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/uploads", "/uploads/*"]
+  },
+  "hyperdrive": [{
+    "binding": "HYPERDRIVE",
+    // Replace with the ID returned by `wrangler hyperdrive create` before deploying.
+    "id": "00000000000000000000000000000000",
+    "localConnectionString": "postgresql://postgres:clubretro-test@127.0.0.1:55432/postgres"
+  }],
+  "vars": {
+    "SUPABASE_STORAGE_BUCKET": "catalog-images",
+    "ADMIN_SECURE_COOKIES": "true"
+  },
+  "observability": { "enabled": true }
+}

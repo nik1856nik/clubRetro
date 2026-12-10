@@ -4,3 +4,7 @@ dist/
 .env.*
 !.env.example
 /data/
+
+.wrangler/
+.dev.vars
+.dev.vars.*

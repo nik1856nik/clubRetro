@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import HomeBanner from '../components/HomeBanner.jsx';
 import { requestJSON } from '../data/api.js';
 import { availabilityLabels, imageTypes, maxPhotoBytes, maxPhotos, storeFilterNameLimit } from '../data/catalog-format.js';
@@ -49,12 +50,19 @@ function photoPreview(url) {
   return url.startsWith('/uploads/') ? url.replace('/uploads/', admin + '/photos/') : url;
 }
 
-function uploadPhoto(file) {
-  return requestJSON(admin + '/photos', {
-    method: 'POST',
-    headers: { 'Content-Type': file.type },
-    body: file,
+async function uploadPhoto(file) {
+  if (!imageTypes.includes(file.type) || !file.size || file.size > maxPhotoBytes) {
+    throw new Error('Choose a JPEG, PNG or WebP image, 5 MB or smaller.');
+  }
+  const { uploadId, signedUrl } = await write('/photos/sign', 'POST', {
+    name: file.name, type: file.type, size: file.size,
   });
+  const response = await fetch(signedUrl, {
+    method: 'PUT', headers: { 'Content-Type': file.type }, body: file,
+    credentials: 'omit', signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok) throw new Error('Image upload failed. Choose the image again to retry.');
+  return write('/photos/complete', 'POST', { uploadId });
 }
 
 function bannerWithDefaults(settings) {
@@ -218,6 +226,7 @@ export default function AdminPage({ onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [confirmation, setConfirmation] = useState(null);
   const { standard, custom } = splitSizes([...draft.selectedSizes, ...draft.customSizes.split(',')]);
   const sizes = [...standard, ...custom];
   const editedProduct = products.find((product) => product.slug === draft.slug);
@@ -401,13 +410,17 @@ export default function AdminPage({ onChange }) {
   }
 
   function removeBanner() {
-    if (!window.confirm('Remove the homepage banner and its settings?')) return;
-    return perform(async () => {
-      await write('/banner', 'DELETE');
-      setBanner(bannerWithDefaults(defaultHomeBanner));
-      setHasBanner(false);
-      await onChange();
-      setStatus('Homepage banner removed.');
+    setConfirmation({
+      title: 'Remove homepage banner?',
+      message: 'The banner and its saved settings will be removed.',
+      confirmLabel: 'Remove banner',
+      onConfirm: () => perform(async () => {
+        await write('/banner', 'DELETE');
+        setBanner(bannerWithDefaults(defaultHomeBanner));
+        setHasBanner(false);
+        await onChange();
+        setStatus('Homepage banner removed.');
+      }),
     });
   }
 
@@ -502,15 +515,20 @@ export default function AdminPage({ onChange }) {
   }
 
   function removeJersey() {
-    if (!editedProduct || !window.confirm(`Permanently remove ${editedProduct.name}?`)) return;
+    if (!editedProduct) return;
     const { slug } = editedProduct;
-    return perform(async () => {
-      await write(`/catalog/${slug}`, 'DELETE');
-      setProducts((current) => current.filter((product) => product.slug !== slug));
-      setDraft(draftFor());
-      setBanner((current) => bannerWithoutJersey(current, slug));
-      await onChange();
-      setStatus('Jersey removed.');
+    setConfirmation({
+      title: 'Remove jersey?',
+      message: `Permanently remove ${editedProduct.name}? This cannot be undone.`,
+      confirmLabel: 'Remove jersey',
+      onConfirm: () => perform(async () => {
+        await write(`/catalog/${slug}`, 'DELETE');
+        setProducts((current) => current.filter((product) => product.slug !== slug));
+        setDraft(draftFor());
+        setBanner((current) => bannerWithoutJersey(current, slug));
+        await onChange();
+        setStatus('Jersey removed.');
+      }),
     });
   }
 
@@ -738,6 +756,7 @@ export default function AdminPage({ onChange }) {
           </form>
         </div>
       )}
+      {confirmation && <ConfirmDialog {...confirmation} onCancel={() => setConfirmation(null)} />}
     </section>
   );
 }

@@ -1273,6 +1273,24 @@ a { color: inherit; }
 .admin-measurements { display: grid; grid-template-columns: 1fr repeat(2, minmax(0, 2fr)); align-items: center; gap: 0.65rem; margin-top: 0.65rem; }
 .admin-measurements > span { overflow-wrap: anywhere; }
 .admin-actions { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+
+.confirm-dialog {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100svh - 2rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--red);
+  border-radius: 5px;
+  background: var(--cream);
+  color: var(--red-dark);
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog:modal { overscroll-behavior: contain; }
+.confirm-dialog::backdrop { background: #230f0fa6; overflow: hidden; overscroll-behavior: contain; }
+.confirm-dialog h1 { font-size: 1.75rem; font-weight: 400; }
+.confirm-dialog p { margin-block: 1rem 1.5rem; line-height: 1.6; }
+.confirm-cancel { border-color: var(--red); background: transparent; color: var(--red-dark); cursor: pointer; }
+
 .admin-catalog ul, .admin-photos { list-style: none; padding: 0; margin: 1rem 0 0; }
 .admin-catalog li { border-bottom: 1px solid var(--rule); }
 .admin-catalog li button {
