@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
 import { Link, matchPath, Route, Routes } from 'react-router-dom';
 import Header from './components/Header.jsx';
 import HomeFooter from './components/HomeFooter.jsx';
@@ -12,7 +12,7 @@ import JerseyPage from './pages/JerseyPage.jsx';
 import StorePage from './pages/StorePage.jsx';
 import StoreProductPage from './pages/StoreProductPage.jsx';
 import CartPage from './pages/CartPage.jsx';
-import AdminPage from './pages/AdminPage.jsx';
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
 const navigation = [
   { to: '/', label: 'Home' },
@@ -72,7 +72,7 @@ export default function App() {
               <Route path="/store/:slug" element={<StoreProductPage catalog={catalog} onAddItem={cart.addItem} />} />
               <Route path="/cart" element={<CartPage catalog={catalog} cart={cart} />} />
               <Route path="/jerseys/:slug" element={<JerseyPage catalog={catalog} />} />
-              <Route path="/admin" element={<AdminPage onChange={catalog.reload} />} />
+              <Route path="/admin" element={<Suspense fallback={<p role="status">Loading catalog editor…</p>}><AdminPage onChange={catalog.reload} /></Suspense>} />
               <Route path="*" element={(
                 <section className="not-found">
                   <h1>Page not found</h1>

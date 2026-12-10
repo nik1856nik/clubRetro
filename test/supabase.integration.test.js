@@ -267,6 +267,22 @@ test(
       200,
     );
     assert.equal((await anon.rpc("get_catalog")).data.products.length, 3);
+    // Storefront requests use just the publishable key, without loading Auth.
+    const publicHeaders = { apikey: anonKey, 'Content-Type': 'application/json' };
+    const publicCatalog = await fetch(`${url}/rest/v1/rpc/get_catalog`, {
+      method: 'POST', headers: publicHeaders, body: '{}',
+    });
+    assert.equal(publicCatalog.status, 200);
+    assert.equal((await publicCatalog.json()).products.length, 3);
+    const publicPhotos = await fetch(`${url}/storage/v1/object/sign/catalog-images`, {
+      method: 'POST', headers: publicHeaders,
+      body: JSON.stringify({ paths: [image.filename], expiresIn: 300 }),
+    });
+    assert.equal(publicPhotos.status, 200);
+    const [signedPhoto] = await publicPhotos.json();
+    assert.ok(signedPhoto.signedURL.startsWith('/object/sign/'));
+    assert.equal((await fetch(`${url}/storage/v1${signedPhoto.signedURL}`)).status, 200);
+
     assert.ifError(
       (
         await anon.storage

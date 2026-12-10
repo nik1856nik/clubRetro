@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard.jsx';
 import { homepageDealQuery } from '../data/home-banner.js';
@@ -30,23 +30,27 @@ export default function StorePage({ catalog }) {
   const dealOnly = searchParams.get('deal') === homepageDealQuery.deal;
   const filterOnly = searchParams.has('filter');
   const scoped = dealOnly || filterOnly;
-  const deal = dealOnly && catalog.banner?.linkType === 'store-filter' ? catalog.banner : null;
-  const dealSlugs = new Set(deal?.dealJerseySlugs);
-  const savedFilters = catalog.filters ?? [];
-  const activeFilter = filterOnly ? savedFilters.find(({ id }) => String(id) === searchParams.get('filter')) : null;
-  const products = scoped ? catalog.products.filter(({ slug, filterIds }) =>
-    (!dealOnly || dealSlugs.has(slug)) && (!filterOnly || (activeFilter && filterIds?.includes(activeFilter.id)))) : catalog.products;
-  const filterNames = new Map(savedFilters.filter(({ id }) => id !== activeFilter?.id).map(({ id, name }) => [id, name]));
-  const savedFilterGroup = { label: 'Store filters', values: (product) => (product.filterIds ?? []).map((id) => filterNames.get(id)).filter(Boolean) };
-  const filters = [savedFilterGroup, ...groups].map((group) => ({
-    ...group,
-    options: [...new Set(products.flatMap(group.values))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
-  })).filter((group) => group.options.length);
+  const filterId = searchParams.get('filter');
+  const { products, filters, activeFilter, deal } = useMemo(() => {
+    const deal = dealOnly && catalog.banner?.linkType === 'store-filter' ? catalog.banner : null;
+    const dealSlugs = new Set(deal?.dealJerseySlugs);
+    const savedFilters = catalog.filters ?? [];
+    const activeFilter = filterOnly ? savedFilters.find(({ id }) => String(id) === filterId) : null;
+    const products = (dealOnly || filterOnly) ? catalog.products.filter(({ slug, filterIds }) =>
+      (!dealOnly || dealSlugs.has(slug)) && (!filterOnly || (activeFilter && filterIds?.includes(activeFilter.id)))) : catalog.products;
+    const filterNames = new Map(savedFilters.filter(({ id }) => id !== activeFilter?.id).map(({ id, name }) => [id, name]));
+    const savedFilterGroup = { label: 'Store filters', values: (product) => (product.filterIds ?? []).map((id) => filterNames.get(id)).filter(Boolean) };
+    const filters = [savedFilterGroup, ...groups].map((group) => ({
+      ...group,
+      options: [...new Set(products.flatMap(group.values))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    })).filter((group) => group.options.length);
+    return { products, filters, activeFilter, deal };
+  }, [catalog.products, catalog.banner, catalog.filters, dealOnly, filterOnly, filterId]);
   const hasSelection = filters.some(({ label }) => selected[label]?.length);
-  const results = sortProducts(products.filter((product) => filters.every(({ label, values }) => {
+  const results = useMemo(() => sortProducts(products.filter((product) => filters.every(({ label, values }) => {
     const choices = selected[label] ?? [];
     return !choices.length || values(product).some((value) => choices.includes(value));
-  })), sort);
+  })), sort), [products, filters, selected, sort]);
 
   function toggleOption(label, value) {
     setSelected((current) => {

@@ -11,6 +11,14 @@ A React/Vite jersey storefront hosted as static assets on Cloudflare. **Supabase
 - Existing `/uploads/...` values remain logical image references in the database. React resolves them into five-minute signed URLs for display, refreshing before expiry and when the tab resumes. They are not HTTP routes on Cloudflare and are never replaced by signed URLs in saved records.
 - The cart remains in browser localStorage. WhatsApp messages and product routes remain unchanged.
 
+## Frontend performance
+
+The owner editor and Supabase Auth SDK load only on `/admin`. Public catalog and image-signing requests use the Data API and Storage directly with the publishable key. Anonymous access still follows database and Storage policies.
+
+Catalog refreshes share in-flight requests, pause in hidden/offline tabs, and resume when data is stale. Saves supersede older reads. Image signatures are batched and shared across callers, cached for three minutes against a five-minute validity, and renewed on new catalog snapshots and every four minutes for visible editor previews. Auth identity changes invalidate the image cache; token refreshes preserve unsaved editor values. Store filter options and sorted results are memoized.
+
+[Cloudflare's headers configuration](https://developers.cloudflare.com/workers/static-assets/headers/) in `public/_headers` gives fingerprinted `/assets/*` files an immutable one-year browser cache. HTML and unversioned product images do not receive that policy.
+
 ## Requirements and configuration
 
 Use Node.js 22.13 or later, npm, a Supabase Free project, and Cloudflare Workers Free. Docker is needed only for the full local Supabase integration tests.

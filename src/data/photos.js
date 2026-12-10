@@ -1,42 +1,29 @@
-import { useEffect, useReducer } from "react";
-import { getSupabase } from "./supabase.js";
-import { collectPhotos, mapPhotoReferences } from "./photo-references.js";
-export { collectPhotos } from "./photo-references.js";
-const cache = new Map();
-let generation = 0;
-const prefix = "/uploads/";
-export function clearPhotoCache() {
-  generation++;
+import { useEffect, useReducer } from 'react';
+import { publicRequest, supabaseUrl } from './supabase-config.js';
+import { createPhotoCache } from './photo-cache.js';
+import { collectPhotos, mapPhotoReferences } from './photo-references.js';
+export { collectPhotos } from './photo-references.js';
+const prefix = '/uploads/';
+async function publicSigner(references) {
+  const data = await publicRequest('/storage/v1/object/sign/catalog-images', {
+    paths: references.map((ref) => ref.slice(prefix.length)), expiresIn: 300,
+  });
+  return data.map((item) => item.signedURL ? encodeURI(`${supabaseUrl}/storage/v1${item.signedURL}`) : '');
+}
+let scope = null;
+let signer = publicSigner;
+const cache = createPhotoCache((references) => signer(references));
+export function setPhotoSigner(userId, sign) {
+  if (scope === userId) return;
+  scope = userId;
+  signer = sign || publicSigner;
   cache.clear();
 }
 export function photoPreview(reference) {
-  return reference?.startsWith(prefix)
-    ? cache.get(reference)?.url || ""
-    : reference;
+  return reference?.startsWith(prefix) ? cache.get(reference) : reference;
 }
-export async function resolvePhotos(value, force = false) {
-  const references = collectPhotos(value).filter(
-    (ref) => force || !cache.has(ref) || cache.get(ref).expires < Date.now(),
-  );
-  if (!references.length) return;
-  const version = generation;
-  const { data, error } = await getSupabase()
-    .storage.from("catalog-images")
-    .createSignedUrls(
-      references.map((ref) => ref.slice(prefix.length)),
-      300,
-    );
-  if (error)
-    throw new Error("Product photos could not be loaded.", { cause: error });
-  if (version !== generation) return;
-  references.forEach((ref, index) => {
-    if (data[index]?.signedUrl)
-      cache.set(ref, {
-        url: data[index].signedUrl,
-        expires: Date.now() + 240000,
-      });
-    else cache.delete(ref);
-  });
+export function resolvePhotos(value, force = false) {
+  return cache.resolve(collectPhotos(value), force);
 }
 export function displayPhotos(value) {
   return mapPhotoReferences(value, photoPreview);
@@ -46,23 +33,24 @@ export function usePhotoRefresh(value) {
   const key = JSON.stringify(collectPhotos(value).sort());
   const [, render] = useReducer((n) => n + 1, 0);
   useEffect(() => {
+    if (key === '[]') return;
     let alive = true;
-    const refresh = (force = true) =>
-      resolvePhotos(JSON.parse(key), force)
-        .then(() => {
-          if (alive) render();
-        })
-        .catch(() => {});
-    void refresh(false);
-    const timer = setInterval(refresh, 240000);
-    const visible = () => {
-      if (document.visibilityState === "visible") void refresh();
+    const refresh = (force = true) => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+      void resolvePhotos(JSON.parse(key), force).then((changed) => {
+        if (alive && changed) render();
+      }).catch(() => {});
     };
-    document.addEventListener("visibilitychange", visible);
+    refresh(false);
+    const timer = setInterval(refresh, 240000);
+    const resume = () => refresh();
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
     return () => {
       alive = false;
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", visible);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
     };
   }, [key]);
 }

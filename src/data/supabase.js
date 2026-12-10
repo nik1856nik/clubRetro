@@ -1,9 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
-export const configured = Boolean(
-  import.meta.env.VITE_SUPABASE_URL &&
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-);
+import { configured } from "./supabase-config.js";
+export { configured } from "./supabase-config.js";
 let client;
 export function getSupabase() {
   if (!configured)
