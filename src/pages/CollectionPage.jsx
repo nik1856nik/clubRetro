@@ -23,8 +23,8 @@ export default function CollectionPage({ catalog, onExplore }) {
       {catalog.loading && <p role="status">Loading jerseys…</p>}
       {catalog.error && !collection.length && <p role="status">{catalog.error}</p>}
       <div className="story-grid">
-        {collection.map((product) => (
-          <ProductCard key={product.path} product={product} featured onExplore={onExplore} />
+        {collection.map((product, index) => (
+          <ProductCard key={product.path} product={product} featured onExplore={onExplore} priority={index === 0} />
         ))}
       </div>
     </section>

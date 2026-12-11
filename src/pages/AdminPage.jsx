@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import HomeBanner from '../components/HomeBanner.jsx';
-import { requestJSON } from '../data/api.js';
+import { adminRequest, signInOwner, signOutOwner, watchOwnerSession } from '../data/admin.js';
+import { photoPreview, usePhotoRefresh } from '../data/photos.js';
 import { availabilityLabels, imageTypes, maxPhotoBytes, maxPhotos, storeFilterNameLimit } from '../data/catalog-format.js';
 import {
   bannerButtonPositions, bannerButtonTextLimit, bannerLabelLimit, bannerTitleLimit, bannerWithoutJersey, defaultHomeBanner, maxBannerTimerMs,
 } from '../data/home-banner.js';
 
-const admin = '/api/admin';
 const standardSizes = ['S', 'M', 'L', 'XL', 'XXL'];
 
 function sizeKey(size) {
@@ -35,26 +36,19 @@ function measurementsFor(guide, size) {
   };
 }
 
-function write(path, method, data) {
-  return requestJSON(admin + path, {
-    method,
-    ...(data === undefined ? {} : {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    }),
+async function uploadPhoto(file) {
+  if (!imageTypes.includes(file.type) || !file.size || file.size > maxPhotoBytes) {
+    throw new Error('Choose a JPEG, PNG or WebP image, 5 MB or smaller.');
+  }
+  const { uploadId, signedUrl } = await adminRequest('sign_upload', {
+    name: file.name, type: file.type, size: file.size,
   });
-}
-
-function photoPreview(url) {
-  return url.startsWith('/uploads/') ? url.replace('/uploads/', admin + '/photos/') : url;
-}
-
-function uploadPhoto(file) {
-  return requestJSON(admin + '/photos', {
-    method: 'POST',
-    headers: { 'Content-Type': file.type },
-    body: file,
+  const response = await fetch(signedUrl, {
+    method: 'PUT', headers: { 'Content-Type': file.type }, body: file,
+    credentials: 'omit', signal: AbortSignal.timeout(120000),
   });
+  if (!response.ok) throw new Error('Image upload failed. Choose the image again to retry.');
+  return adminRequest('complete_upload', { uploadId });
 }
 
 function bannerWithDefaults(settings) {
@@ -218,26 +212,30 @@ export default function AdminPage({ onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [confirmation, setConfirmation] = useState(null);
   const { standard, custom } = splitSizes([...draft.selectedSizes, ...draft.customSizes.split(',')]);
   const sizes = [...standard, ...custom];
   const editedProduct = products.find((product) => product.slug === draft.slug);
   const originalFeaturedCover = editedProduct?.originalFeaturedCover;
 
+  usePhotoRefresh({ products, draft, banner });
+
+  useEffect(() => watchOwnerSession(setSession, (failure) => {
+    setSession({ authenticated: false, configured: true });
+    setError(failure.message);
+  }), []);
+
   useEffect(() => {
-    const controller = new AbortController();
-    requestJSON(admin + '/session', { signal: controller.signal }).then(setSession).catch((failure) => {
-      if (failure.name !== 'AbortError') {
-        setSession({ authenticated: false, configured: false });
-        setError(failure.message);
-      }
-    });
-    return () => controller.abort();
-  }, []);
+    if (session?.authenticated) return;
+    setProducts([]); setFilters(null); setFilterDraft({ id: null, name: '' });
+    setDraft(draftFor()); setFooter(null); setBanner(null); setHasBanner(false);
+    setConfirmation(null); setEditor('jerseys');
+  }, [session?.authenticated]);
 
   useEffect(() => {
     if (!session?.authenticated) return;
     const controller = new AbortController();
-    requestJSON(admin + '/catalog', { signal: controller.signal }).then((data) => {
+    adminRequest('snapshot', {}, { signal: controller.signal }).then((data) => {
       setProducts(data.products);
       setFilters(data.filters ?? null);
       setFooter(data.footer);
@@ -250,7 +248,7 @@ export default function AdminPage({ onChange }) {
       }
     });
     return () => controller.abort();
-  }, [session]);
+  }, [session?.authenticated, session?.userId]);
 
   async function perform(action) {
     setBusy(true);
@@ -262,14 +260,7 @@ export default function AdminPage({ onChange }) {
       setError(failure.message);
       if (failure.status === 401 && session?.authenticated) {
         setSession({ authenticated: false, configured: true });
-        setProducts([]);
-        setFilters(null);
-        setFilterDraft({ id: null, name: '' });
-        setDraft(draftFor());
-        setFooter(null);
-        setBanner(null);
-        setHasBanner(false);
-        setEditor('jerseys');
+
       }
     } finally {
       setBusy(false);
@@ -282,14 +273,14 @@ export default function AdminPage({ onChange }) {
     const credentials = Object.fromEntries(new FormData(form));
     form.reset();
     return perform(async () => {
-      const result = await write('/login', 'POST', credentials);
+      const result = await signInOwner(credentials);
       setSession({ ...result, configured: true });
     });
   }
 
   function signOut() {
     return perform(async () => {
-      await write('/logout', 'POST');
+      await signOutOwner();
       setProducts([]);
       setFilters(null);
       setFilterDraft({ id: null, name: '' });
@@ -332,7 +323,7 @@ export default function AdminPage({ onChange }) {
     event.preventDefault();
     return perform(async () => {
       const { id, name } = filterDraft;
-      const saved = await write(id ? `/filters/${id}` : '/filters', id ? 'PUT' : 'POST', { name });
+      const saved = await adminRequest('save_filter', { id: id || null, name });
       setFilters((current) => [...current.filter((filter) => filter.id !== saved.id), saved]
         .sort((a, b) => a.name.localeCompare(b.name)));
       setFilterDraft(saved);
@@ -349,7 +340,7 @@ export default function AdminPage({ onChange }) {
   function saveFooter(event) {
     event.preventDefault();
     return perform(async () => {
-      setFooter(await write('/footer', 'PUT', footer));
+      setFooter(await adminRequest('save_footer', footer));
       void onChange();
       setStatus('Homepage footer saved.');
     });
@@ -384,15 +375,11 @@ export default function AdminPage({ onChange }) {
   function saveBanner(event) {
     event.preventDefault();
     return perform(async () => {
-      const saved = bannerWithDefaults(await write('/banner', 'PUT', {
+      const saved = bannerWithDefaults(await adminRequest('save_banner', {
         ...banner,
         logoHoldSeconds: Number(banner.logoHoldSeconds),
         fadeDurationMs: Number(banner.fadeDurationMs),
       }));
-      if (saved.linkType !== banner.linkType || saved.filterId !== banner.filterId || saved.buttonText !== banner.buttonText.trim() ||
-        saved.buttonPosition !== banner.buttonPosition) {
-        throw new Error('Restart the catalog server to save the banner destination and button settings. Your edits are still in the editor.');
-      }
       setBanner(saved);
       setHasBanner(true);
       void onChange();
@@ -401,13 +388,17 @@ export default function AdminPage({ onChange }) {
   }
 
   function removeBanner() {
-    if (!window.confirm('Remove the homepage banner and its settings?')) return;
-    return perform(async () => {
-      await write('/banner', 'DELETE');
-      setBanner(bannerWithDefaults(defaultHomeBanner));
-      setHasBanner(false);
-      await onChange();
-      setStatus('Homepage banner removed.');
+    setConfirmation({
+      title: 'Remove homepage banner?',
+      message: 'The banner and its saved settings will be removed.',
+      confirmLabel: 'Remove banner',
+      onConfirm: () => perform(async () => {
+        await adminRequest('remove_banner');
+        setBanner(bannerWithDefaults(defaultHomeBanner));
+        setHasBanner(false);
+        await onChange();
+        setStatus('Homepage banner removed.');
+      }),
     });
   }
 
@@ -437,11 +428,11 @@ export default function AdminPage({ onChange }) {
     });
   }
 
-  function updateProduct(product, unsavedFields) {
+  function updateProduct(product) {
     setProducts((current) => current.some(({ slug }) => slug === product.slug)
       ? current.map((item) => item.slug === product.slug ? product : item)
       : [...current, product]);
-    setDraft({ ...draftFor(product), ...unsavedFields });
+    setDraft(draftFor(product));
     void onChange();
   }
 
@@ -449,7 +440,7 @@ export default function AdminPage({ onChange }) {
     event.preventDefault();
     return perform(async () => {
       const { slug, selectedSizes, customSizes, sizeGuide, ...fields } = draft;
-      const product = await write(slug ? `/catalog/${slug}` : '/catalog', slug ? 'PUT' : 'POST', {
+      const product = await adminRequest('save_product', { slug: slug || null, input: {
         ...fields,
         sizes,
         sizeGuide: sizes.map((size) => {
@@ -460,57 +451,34 @@ export default function AdminPage({ onChange }) {
             lengthCm: lengthCm ? Number(lengthCm) : null,
           };
         }).filter((row) => row.chestWidthCm !== null || row.lengthCm !== null),
-      });
-      const featuredSaved = product.featured === fields.featured && (product.featuredCover ?? null) === fields.featuredCover;
-      const hoverSaved = (product.hoverPhoto ?? null) === fields.hoverPhoto;
-      const savedFilterIds = product.filterIds ?? [];
-      const filtersSaved = savedFilterIds.length === fields.filterIds.length && fields.filterIds.every((id) => savedFilterIds.includes(id));
-      const unsavedFields = {};
-      if (!featuredSaved) {
-        unsavedFields.featured = fields.featured;
-        unsavedFields.featuredCover = fields.featuredCover;
-      }
-      if (!hoverSaved) unsavedFields.hoverPhoto = fields.hoverPhoto;
-      if (!filtersSaved) unsavedFields.filterIds = fields.filterIds;
-      updateProduct(product, unsavedFields);
-
-      if (!featuredSaved) {
-        setError(Object.hasOwn(product, 'featuredCover')
-          ? 'The Featured selection could not be saved. Try saving again.'
-          : 'Restart the catalog server to save the Featured selection. Your selection is still in the editor.');
-        return;
-      }
-      if (!hoverSaved) {
-        setError(Object.hasOwn(product, 'hoverPhoto')
-          ? 'The Store hover photo could not be saved.'
-          : 'Restart the catalog server to save the Store hover photo.');
-        return;
-      }
-      if (!filtersSaved) {
-        setError('The Store filters could not be saved. Your selection is still in the editor.');
-        return;
-      }
+      } });
+      updateProduct(product);
       setStatus(product.published ? 'Published jersey saved.' : 'Draft jersey saved.');
     });
   }
 
   function unpublish() {
     return perform(async () => {
-      updateProduct(await write(`/catalog/${draft.slug}/unpublish`, 'POST'));
+      updateProduct(await adminRequest('unpublish', { slug: draft.slug }));
       setStatus('Jersey unpublished.');
     });
   }
 
   function removeJersey() {
-    if (!editedProduct || !window.confirm(`Permanently remove ${editedProduct.name}?`)) return;
+    if (!editedProduct) return;
     const { slug } = editedProduct;
-    return perform(async () => {
-      await write(`/catalog/${slug}`, 'DELETE');
-      setProducts((current) => current.filter((product) => product.slug !== slug));
-      setDraft(draftFor());
-      setBanner((current) => bannerWithoutJersey(current, slug));
-      await onChange();
-      setStatus('Jersey removed.');
+    setConfirmation({
+      title: 'Remove jersey?',
+      message: `Permanently remove ${editedProduct.name}? This cannot be undone.`,
+      confirmLabel: 'Remove jersey',
+      onConfirm: () => perform(async () => {
+        await adminRequest('remove_product', { slug });
+        setProducts((current) => current.filter((product) => product.slug !== slug));
+        setDraft(draftFor());
+        setBanner((current) => bannerWithoutJersey(current, slug));
+        await onChange();
+        setStatus('Jersey removed.');
+      }),
     });
   }
 
@@ -563,11 +531,11 @@ export default function AdminPage({ onChange }) {
       {!session ? <p role="status">Checking sign-in…</p> : !session.authenticated ? (
         session.configured ? (
           <form className="admin-form admin-login" onSubmit={signIn}>
-            <label>Username<input name="username" autoComplete="username" required /></label>
-            <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+            <label htmlFor="owner-email">Email<input id="owner-email" name="email" type="email" autoComplete="username" spellCheck={false} required /></label>
+            <label htmlFor="owner-password">Password<input id="owner-password" name="password" type="password" autoComplete="current-password" required /></label>
             <button className="button button-red" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
-        ) : !error && <p>Set the admin credentials on the server to enable sign-in.</p>
+        ) : !error && <p>Configure the Supabase connection to enable sign-in.</p>
       ) : editor === 'filters' && filters ? (
         <div className="admin-layout">
           <aside className="admin-catalog" aria-label="Store filters">
@@ -738,6 +706,7 @@ export default function AdminPage({ onChange }) {
           </form>
         </div>
       )}
+      {confirmation && <ConfirmDialog {...confirmation} onCancel={() => setConfirmation(null)} />}
     </section>
   );
 }

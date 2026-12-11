@@ -112,7 +112,7 @@ export default function ProductGallery({ photos, name, coverAlt }) {
                 aria-pressed={index === position}
                 onClick={() => showPhoto({ target: position })}
               >
-                <img src={url} alt="" />
+                <img src={url} alt="" loading="lazy" />
               </button>
             ))}
           </div>

@@ -6,12 +6,12 @@ function StoreHoverPhoto({ src }) {
   const [loaded, setLoaded] = useState(false);
 
   return (
-    <img className="store-hover-photo" src={src} alt="" loading="lazy"
+    <img className="store-hover-photo" src={src} alt="" loading="lazy" fetchPriority="low"
       data-loaded={loaded || undefined} onLoad={() => setLoaded(true)} onError={() => setLoaded(false)} />
   );
 }
 
-export default function ProductCard({ product, featured = false, onExplore }) {
+export default function ProductCard({ product, featured = false, onExplore, priority = false }) {
   const id = useId();
   const titleId = `${id}-title`;
   const actionId = `${id}-action`;
@@ -25,7 +25,8 @@ export default function ProductCard({ product, featured = false, onExplore }) {
           aria-labelledby={`${actionId} ${titleId}`}
           onClick={(event) => onExplore?.(event, product.path)}
         >
-          <img className="story-photo" data-shared-photo={product.path} src={product.photos.featured} alt="" />
+          <img className="story-photo" data-shared-photo={product.path} src={product.photos.featured} alt=""
+            loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} />
           <div className="story-content">
             <h2 id={titleId}>
               {originalStory ? product.team : product.name}
@@ -48,7 +49,8 @@ export default function ProductCard({ product, featured = false, onExplore }) {
     <article className="store-card">
       <Link to={storeProductPath(product.slug)} aria-labelledby={titleId}>
         <div className="store-photo">
-          <img className="store-cover-photo" src={photos.catalog} alt={photoAlt.catalog} loading="lazy" />
+          <img className="store-cover-photo" src={photos.catalog} alt={photoAlt.catalog}
+            loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} />
           {hoverPhoto && hoverPhoto !== photos.catalog && <StoreHoverPhoto key={hoverPhoto} src={hoverPhoto} />}
         </div>
         <div className="store-card-info">
