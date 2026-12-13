@@ -208,7 +208,7 @@ Deleting `.local/owner.json` is not a password reset; it makes the launcher crea
 
 Store query parameters are `/store?deal=homepage` for an active banner's explicit product set and `/store?filter=ID` for a saved filter. Facets include Store filters, team, season/edition, and size. Sorting supports featured/original order, name, and ascending/descending price; unpriced products sort after priced products. Scoped product lists, facet options, and sorted results are memoized across unrelated UI state changes.
 
-`App` owns the catalog and cart for the lifetime of the routed site. It sets route-aware titles/classes and coordinates transitions. Public pages remain eagerly available for the existing animations; `AdminPage` and its SDK dependency load through `React.lazy`/`Suspense` only when needed.
+`App` owns the catalog and cart for the lifetime of the routed site. It sets route-aware classes and coordinates transitions. `Seo` updates titles, descriptions, canonical/social metadata and JSON-LD from the current route and public catalog. Public pages remain eagerly available for the existing animations; `AdminPage` and its SDK dependency load through `React.lazy`/`Suspense` only when needed.
 
 Admin form state keeps canonical photo references. Standard/custom sizes are normalized for editing, measurements are converted to numbers, and server errors remain visible. Logging out clears the loaded private editor state. Snapshot loading depends on owner identity/authentication, so routine token refresh does not reload the form over unsaved edits. Destructive actions use a confirmation dialog.
 
@@ -518,12 +518,13 @@ npm test
 npm run site:check
 ```
 
-`npm test` currently runs ten unit/regression cases and skips the single full backend integration case unless its test variables are present. `site:check` compiles React and validates a static Cloudflare upload without deploying it. There is no checked-in lint, TypeScript-wide typecheck, frontend component test framework, or browser automation workflow.
+`npm test` runs unit/regression and SEO checks and skips the full backend integration case unless its test variables are present. `site:check` compiles React, generates SEO assets from the public catalog when configured, and validates a static Cloudflare upload without deploying it. It needs network access to the configured Supabase API. There is no checked-in lint, TypeScript-wide typecheck, frontend component test framework, or browser automation workflow.
 
 | Test source | Coverage |
 | --- | --- |
 | `test/catalog.test.js` | Shared field/file validation, read-only SQLite import preservation, Edge authorization, normalized writes/actor rejection, and canonical image references |
 | `test/photo-cache.test.js` | Overlapping signing requests, fresh URL reuse/expiry, identity-generation invalidation, retry after failure, and forced renewal deduplication |
+| `test/seo.test.js` | Public origin validation, canonical/noindex handling, crawler files, safe metadata escaping, public catalog reads and generated route metadata |
 | `test/supabase.integration.test.js` | Actual local PostgreSQL/Auth/Data API/Storage/Edge calls, permissions, publication, upload verification, transactional/reference behavior, import/checksums, and public-key-only REST/signing |
 | `test/fixtures/sqlite-catalog.js` | Isolated SQLite fixture for producing/checking old-format catalog data; never imported by runtime pages/functions |
 | `scripts/test-supabase.js` | Local service setup and lifecycle for that integration test |

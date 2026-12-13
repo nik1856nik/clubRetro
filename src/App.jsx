@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { Link, matchPath, Route, Routes } from 'react-router-dom';
 import Header from './components/Header.jsx';
 import HomeFooter from './components/HomeFooter.jsx';
@@ -12,6 +12,7 @@ import JerseyPage from './pages/JerseyPage.jsx';
 import StorePage from './pages/StorePage.jsx';
 import StoreProductPage from './pages/StoreProductPage.jsx';
 import CartPage from './pages/CartPage.jsx';
+import Seo from './components/Seo.jsx';
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
 const navigation = [
@@ -29,25 +30,9 @@ export default function App() {
   const { pathname } = location;
   const routePath = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const storeProductRoute = matchPath('/store/:slug', routePath);
-  const currentProduct = catalog.products.find((product) => storeProductRoute
-    ? product.slug === storeProductRoute.params.slug
-    : product.path === routePath);
   const sectionPath = storeProductRoute ? '/store' : routePath;
   const navigationOrder = navigation.findIndex(({ to }) => to === sectionPath);
   const isJerseyPage = /^\/jerseys\/[^/]+$/.test(routePath);
-  const productPageName = catalog.loading ? 'Jersey' : 'Jersey not found';
-
-  const pageName = currentProduct?.name ?? {
-    '/featured': 'Featured',
-    '/store': 'Store',
-    '/cart': 'Cart',
-    '/admin': 'Catalog editor',
-    '/': '',
-  }[routePath] ?? (isJerseyPage || storeProductRoute ? productPageName : 'Page not found');
-
-  useLayoutEffect(() => {
-    document.title = pageName ? `${pageName} | Club Retro` : 'Club Retro';
-  }, [pageName]);
 
   const siteClasses = [
     'site',
@@ -60,6 +45,7 @@ export default function App() {
 
   return (
     <div className={siteClasses}>
+      <Seo pathname={pathname} catalog={catalog} />
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Header links={navigation} cartCount={cartCount} />
       <main ref={main} tabIndex={-1} id="main-content">

@@ -75,4 +75,6 @@ This runs the built frontend through Cloudflare's local runtime and the backend 
 
 Follow [DEPLOY.md](DEPLOY.md). Production setup creates the Supabase schema, owner account, bucket, and Edge Function, then builds and deploys the React assets to Cloudflare. Only public configuration belongs in the frontend build.
 
+Production builds also generate `robots.txt`, `sitemap.xml`, `llms.txt` (with a `llm.txt` alias), and route-specific search/social metadata. The public URL defaults to the current workers.dev address and can be changed with `VITE_SITE_URL`. See [SEO setup and recommendations](DEPLOY.md#seo-files-and-search-visibility), including when to rebuild after catalog edits.
+
 For contributors coming from the original Express/SQLite application, start with [COMPARE.md](COMPARE.md).

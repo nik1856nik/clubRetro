@@ -57,6 +57,7 @@ If `.env` does not exist, copy `.env.example` to `.env`. If it exists, edit the 
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 VITE_WHATSAPP_BUSINESS_NUMBER=<country code and number, digits only>
+VITE_SITE_URL=https://club-retro.akshaikrishna42.workers.dev
 
 # Privileged: used only by local maintenance commands.
 MIGRATION_DATABASE_URL=<schema-owner PostgreSQL connection URI>
@@ -166,7 +167,7 @@ The function receives its platform `SUPABASE_URL` from Supabase. Its privileged 
 
 ## 6. Deploy the frontend
 
-Check that the three `VITE_` values in your build environment target production, then run:
+Check that the public `VITE_` values in your build environment target production, then run:
 
 ```bash
 npm test
@@ -190,11 +191,41 @@ Cloudflare Workers Builds can build/deploy after a push. Connect the repository,
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 | Node version | A supported version satisfying `>=22.13.0` |
-| Build variables | The three production `VITE_` values only |
+| Build variables | Production `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_WHATSAPP_BUSINESS_NUMBER`, and `VITE_SITE_URL` only |
 
 Choose `supabase-migration` while testing this branch, or `main` after the migration is merged and verified. Keep the configured Worker name consistent with `wrangler.jsonc`. These Git connection settings live in Cloudflare, not in the repository. See [Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
 
 This automates only frontend delivery. It does not apply database migrations or deploy Supabase functions. Keep branch previews disabled until a test backend and explicit allowed origins are configured; a preview must not be able to edit the production catalog by accident.
+
+### SEO files and search visibility
+
+Every Vite production build generates these files in `dist/`; do not edit generated copies:
+
+| Output | Purpose |
+| --- | --- |
+| `robots.txt` | Allows crawling public content and assets; advertises the absolute sitemap URL |
+| `sitemap.xml` | Lists Home, Featured, Store, published product pages, and featured story pages |
+| `llms.txt`, `llm.txt` | Concise public site overview and useful links; the singular filename is a compatibility alias |
+| Route `.html` files | Unique titles, descriptions, canonical links, Open Graph/Twitter metadata and applicable JSON-LD before JavaScript runs |
+
+The default origin is `https://club-retro.akshaikrishna42.workers.dev`. Set `VITE_SITE_URL` to an origin without a path, query, or fragment when changing domains. It controls crawler files and metadata together. Update Supabase Auth/CORS origins as described above, rebuild, and deploy. When moving domains, also redirect the old public URLs to their equivalents on the new domain.
+
+The build fetches the anonymous `get_catalog` RPC using only the public Supabase configuration. It never uses owner/database/service credentials. With no public Supabase settings, an offline build emits only the three main public URLs and warns; with configured but unreachable/invalid settings, the build fails rather than silently publishing an incomplete product sitemap. Use production Supabase settings for a production build. Local Supabase settings generate a local catalog snapshot and must not be deployed to production.
+
+**Rebuild and redeploy after publishing, removing, or editing products** to refresh the sitemap and static metadata. The visible catalog still updates live without a deployment. Generated product metadata can retain previously public details until the next build; it contains no expiring signed image URLs. Only bundled stable `/images/` assets appear in static image metadata. The sitemap deliberately omits fabricated modification dates, cart/admin pages, and non-featured duplicate story URLs.
+
+Cart and admin receive `noindex, follow` in their HTML metadata and Cloudflare `X-Robots-Tag` headers. They remain crawlable so search engines can read the exclusion. This is an indexing preference, not authentication. The React metadata component refreshes metadata during navigation and marks confirmed missing pages `noindex`; loading/network failures do not permanently mark real product pages as missing.
+
+This remains a client-rendered application: generated route HTML contains metadata and the app shell, not pre-rendered product content. New product URLs published since the last build rely on JavaScript until rebuilt. Unknown URLs retain the SPA's HTTP 200 fallback, so genuine HTTP 404 responses and full static rendering/SSR are future SEO improvements.
+
+After deploying:
+
+1. Verify the site in Google Search Console using a URL-prefix property and the provided HTML verification file (placed in `public/`). Submit `https://club-retro.akshaikrishna42.workers.dev/sitemap.xml`, or the equivalent on the configured domain. Inspect representative product URLs and their rendered content.
+2. Add unique, accurate product descriptions, descriptive product names, size/fit information and clear photos with useful alt text. Publish visible shipping, returns, seller/contact and authenticity information before adding corresponding structured data claims.
+3. Expand featured stories with useful original content and link them to relevant products. Earn relevant links from real football communities and social profiles.
+4. Measure mobile performance and image weight. Consider full static rendering or SSR for public pages if indexing is weak; keep live price/availability freshness in mind.
+
+`llms.txt` is a [proposal](https://llmstxt.org/), not a ranking guarantee. Google says it does not use special AI text files for Search inclusion; normal [search and AI visibility practices](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) apply. Product JSON-LD currently describes the product and breadcrumbs without inventing reviews, prices or availability; it does not guarantee product rich results. See [JavaScript SEO](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics) and [sitemap guidance](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap).
 
 ## 7. Verify the deployed application
 
