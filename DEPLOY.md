@@ -40,13 +40,13 @@ npm ci
 
 ## 1. Choose the frontend address
 
-`wrangler.jsonc` currently names the deployment `club-retro`, enables `workers_dev`, and serves `./dist` with `single-page-application` fallback. The default URL will have the form:
+`wrangler.jsonc` names the deployment `shop`, enables `workers_dev`, and serves `./dist` with `single-page-application` fallback. The production address is:
 
 ```text
-https://club-retro.YOUR_ACCOUNT.workers.dev
+https://shop.clubretro.workers.dev
 ```
 
-Choose or confirm the Worker name and account subdomain before configuring Auth/CORS. If Cloudflare gives you a different address, use the actual origin in the following steps. A custom domain can be added later; it is not required for free hosting.
+Use the Cloudflare account with the `clubretro.workers.dev` subdomain when deploying `shop`. If Cloudflare gives you a different address, use the actual origin in the following steps. A custom domain can be added later; it is not required for free hosting.
 
 ## 2. Configure production values locally
 
@@ -57,7 +57,7 @@ If `.env` does not exist, copy `.env.example` to `.env`. If it exists, edit the 
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 VITE_WHATSAPP_BUSINESS_NUMBER=<country code and number, digits only>
-VITE_SITE_URL=https://club-retro.akshaikrishna42.workers.dev
+VITE_SITE_URL=https://shop.clubretro.workers.dev
 
 # Privileged: used only by local maintenance commands.
 MIGRATION_DATABASE_URL=<schema-owner PostgreSQL connection URI>
@@ -149,7 +149,7 @@ Create an ignored `supabase/.env.production` file using `supabase/functions.env.
 ```dotenv
 CATALOG_SUPABASE_SECRET_KEY=<production Supabase secret key>
 CATALOG_PUBLIC_URL=https://YOUR_PROJECT.supabase.co
-ALLOWED_ORIGINS=https://club-retro.YOUR_ACCOUNT.workers.dev
+ALLOWED_ORIGINS=https://shop.clubretro.workers.dev
 ```
 
 Use origins without trailing slashes or paths. Add a custom frontend origin as a comma-separated entry if you actually use it. `CATALOG_PUBLIC_URL` is the externally reachable **Supabase** address used for signed upload URLs, not the frontend address.
@@ -208,7 +208,7 @@ Every Vite production build generates these files in `dist/`; do not edit genera
 | `llms.txt`, `llm.txt` | Concise public site overview and useful links; the singular filename is a compatibility alias |
 | Route `.html` files | Unique titles, descriptions, canonical links, Open Graph/Twitter metadata and applicable JSON-LD before JavaScript runs |
 
-The default origin is `https://club-retro.akshaikrishna42.workers.dev`. Set `VITE_SITE_URL` to an origin without a path, query, or fragment when changing domains. It controls crawler files and metadata together. Update Supabase Auth/CORS origins as described above, rebuild, and deploy. When moving domains, also redirect the old public URLs to their equivalents on the new domain.
+The default origin is `https://shop.clubretro.workers.dev`. Set `VITE_SITE_URL` to an origin without a path, query, or fragment when changing domains. It controls crawler files and metadata together. Update Supabase Auth/CORS origins as described above, rebuild, and deploy.
 
 The build fetches the anonymous `get_catalog` RPC using only the public Supabase configuration. It never uses owner/database/service credentials. With no public Supabase settings, an offline build emits only the three main public URLs and warns; with configured but unreachable/invalid settings, the build fails rather than silently publishing an incomplete product sitemap. Use production Supabase settings for a production build. Local Supabase settings generate a local catalog snapshot and must not be deployed to production.
 
@@ -220,7 +220,7 @@ This remains a client-rendered application: generated route HTML contains metada
 
 After deploying:
 
-1. Verify the site in Google Search Console using a URL-prefix property and the provided HTML verification file (placed in `public/`). Submit `https://club-retro.akshaikrishna42.workers.dev/sitemap.xml`, or the equivalent on the configured domain. Inspect representative product URLs and their rendered content.
+1. Verify the site in Google Search Console using a URL-prefix property and the provided HTML verification file (placed in `public/`). Submit `https://shop.clubretro.workers.dev/sitemap.xml`, or the equivalent on the configured domain. Inspect representative product URLs and their rendered content.
 2. Add unique, accurate product descriptions, descriptive product names, size/fit information and clear photos with useful alt text. Publish visible shipping, returns, seller/contact and authenticity information before adding corresponding structured data claims.
 3. Expand featured stories with useful original content and link them to relevant products. Earn relevant links from real football communities and social profiles.
 4. Measure mobile performance and image weight. Consider full static rendering or SSR for public pages if indexing is weak; keep live price/availability freshness in mind.

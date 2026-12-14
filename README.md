@@ -2,11 +2,14 @@
 
 Club Retro is a football jersey storefront with an owner editor. Visitors browse the collection, choose sizes, save a cart, and send an inquiry through WhatsApp. The owner manages products, images, filters, and homepage content from `/admin`.
 
+Live website: **https://shop.clubretro.workers.dev**
+
 ## Documentation
 
 | File | Read it for |
 | --- | --- |
 | [README.md](README.md) | Product overview, architecture, and reasons for the setup |
+| [USAGE.md](USAGE.md) / [PDF manual](output/pdf/Club-Retro-Usage-Manual.pdf) | Everyday owner instructions, free-plan limits, and troubleshooting |
 | [DEPLOY.md](DEPLOY.md) | Production deployment, releases, operations, and future CI/CD |
 | [LOCAL.md](LOCAL.md) | Full local setup, source map, data flows, development, and testing |
 | [COMPARE.md](COMPARE.md) | A direct comparison with the pinned GitHub `main` commit |

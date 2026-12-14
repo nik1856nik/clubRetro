@@ -1,5 +1,5 @@
 // One origin for canonical links, crawler files and social previews. Override at build time.
-export const defaultSiteUrl = 'https://club-retro.akshaikrishna42.workers.dev';
+export const defaultSiteUrl = 'https://shop.clubretro.workers.dev';
 export const publicPages = ['/', '/featured', '/store'];
 
 export function indexablePaths(products) {
