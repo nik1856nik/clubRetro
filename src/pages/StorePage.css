@@ -314,6 +314,7 @@
   flex: 1;
   flex-direction: column;
   padding: clamp(0.6rem, 0.95vw, 0.9rem) clamp(0.6rem, 1.04vw, 1rem);
+  background: rgba(250, 232, 200, 0.86);
 }
 
 .store .store-card-info h2,
