@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef } from 'react';
 import { Link, matchPath, Route, Routes } from 'react-router-dom';
 import Header from './components/Header.jsx';
+import OfferStrip from './components/OfferStrip.jsx';
 import HomeFooter from './components/HomeFooter.jsx';
 import PageTransition from './components/PageTransition.jsx';
 import useFeaturedJerseyNavigation from './components/useFeaturedJerseyNavigation.js';
@@ -44,6 +45,8 @@ export default function App() {
   ].filter(Boolean).join(' ');
 
   return (
+    <>
+    {routePath === '/' && <OfferStrip offer={catalog.offerStrip} />}
     <div className={siteClasses}>
       <Seo pathname={pathname} catalog={catalog} />
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -78,5 +81,6 @@ export default function App() {
         </footer>
       )}
     </div>
+    </>
   );
 }

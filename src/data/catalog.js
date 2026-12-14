@@ -12,6 +12,7 @@ export async function loadCatalog(signal) {
     ...data,
     products: data.products.map((row) => toProduct(row, false)),
     footer: data.footer ?? defaultHomeFooter,
+    offerStrip: data.offerStrip ?? null,
     banner: data.banner ? { ...defaultHomeBanner, ...data.banner } : null,
     whatsappBusinessNumber: jerseyWhatsAppLink(number, '') ? number : null,
   };

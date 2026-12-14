@@ -12,6 +12,7 @@ import { importSnapshot, readSnapshot } from "../scripts/import-sqlite.js";
 import { createStorage } from "../scripts/storage.js";
 import { openCatalog } from "./fixtures/sqlite-catalog.js";
 import { defaultHomeBanner } from "../src/data/home-banner.js";
+import { defaultOfferStrip } from "../src/data/offer-strip.js";
 
 const url = process.env.TEST_SUPABASE_URL;
 const anonKey = process.env.TEST_SUPABASE_KEY;
@@ -35,7 +36,7 @@ test(
     t.after(() => db.end());
     async function reset() {
       await db.query(
-        "DROP FUNCTION IF EXISTS public.get_catalog(),public.catalog_owner(),public.catalog_snapshot(uuid),public.catalog_mutate(uuid,text,jsonb) CASCADE",
+        "DROP FUNCTION IF EXISTS public.get_catalog(),public.catalog_owner(),public.catalog_snapshot(uuid),public.catalog_mutate(uuid,text,jsonb),public.catalog_save_offer_strip(uuid,jsonb) CASCADE",
       );
       await db.query("DROP SCHEMA IF EXISTS club_retro CASCADE");
       await migrate(db);
@@ -109,6 +110,7 @@ test(
         payload: {},
       });
       assert.ok(mutation.error);
+      assert.ok((await client.rpc('catalog_save_offer_strip', { actor: owner.id, payload: defaultOfferStrip })).error);
       const table = await client
         .schema("club_retro")
         .from("jerseys")
@@ -139,6 +141,15 @@ test(
     );
     const initial = await anon.rpc("get_catalog");
     assert.ifError(initial.error);
+    assert.equal(initial.data.offerStrip, null);
+    assert.equal((await call(outsider, 'save_offer_strip', defaultOfferStrip)).status, 403);
+    const offer = { ...defaultOfferStrip, enabled: true };
+    assert.deepEqual((await call(owner, 'save_offer_strip', offer)).body, offer);
+    assert.deepEqual((await anon.rpc('get_catalog')).data.offerStrip, offer);
+    assert.equal((await call(owner, 'save_offer_strip', { ...offer, linkUrl: 'javascript:alert(1)' })).status, 400);
+    assert.deepEqual((await call(owner, 'save_offer_strip', { ...offer, enabled: false })).body, { ...offer, enabled: false });
+    assert.equal((await anon.rpc('get_catalog')).data.offerStrip, null);
+    assert.deepEqual((await call(owner, 'snapshot')).body.offerStrip, { ...offer, enabled: false });
     assert.deepEqual(
       initial.data.products.map(({ slug }) => slug),
       ["barcelona", "japan-sakura"],

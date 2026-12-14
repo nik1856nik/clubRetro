@@ -4,6 +4,7 @@ import {
   productFields,
   featuredFields,
   footerFields,
+  offerStripFields,
   bannerFromRow,
   bannerFields,
   imageExtension,
@@ -17,6 +18,7 @@ import {
   storeFilterNameLimit,
 } from "./catalog-format.js";
 import { defaultHomeFooter } from "./home-footer.js";
+import { defaultOfferStrip } from "./offer-strip.js";
 
 function fail(error) {
   if (!error) return;
@@ -132,6 +134,7 @@ export function createAdminHandler({
           products: snapshot.products.map((row) => toProduct(row, true)),
           filters: snapshot.filters,
           footer: snapshot.footer ?? defaultHomeFooter,
+          offerStrip: snapshot.offerStrip ?? defaultOfferStrip,
           ...{
             banner: bannerFromRow(
               snapshot.banner ? { details: snapshot.banner } : null,
@@ -214,6 +217,8 @@ export function createAdminHandler({
       }
       if (action === "save_footer")
         return respond(await mutate(action, footerFields(payload)));
+      if (action === "save_offer_strip")
+        return respond(await rpc("catalog_save_offer_strip", { actor, payload: offerStripFields(payload) }));
       if (action === "save_banner") {
         const photos = new Set(
           snapshot.photos.map((filename) => `/uploads/${filename}`),

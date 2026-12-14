@@ -7,6 +7,7 @@ import { availabilityLabels, imageTypes, maxPhotoBytes, maxPhotos, storeFilterNa
 import {
   bannerButtonPositions, bannerButtonTextLimit, bannerLabelLimit, bannerTitleLimit, bannerWithoutJersey, defaultHomeBanner, maxBannerTimerMs,
 } from '../data/home-banner.js';
+import { defaultOfferStrip, offerStripLimits } from '../data/offer-strip.js';
 
 const standardSizes = ['S', 'M', 'L', 'XL', 'XXL'];
 
@@ -206,6 +207,7 @@ export default function AdminPage({ onChange }) {
   const [filterDraft, setFilterDraft] = useState({ id: null, name: '' });
   const [draft, setDraft] = useState(() => draftFor());
   const [footer, setFooter] = useState(null);
+  const [offerStrip, setOfferStrip] = useState(null);
   const [banner, setBanner] = useState(null);
   const [hasBanner, setHasBanner] = useState(false);
   const [editor, setEditor] = useState('jerseys');
@@ -228,7 +230,7 @@ export default function AdminPage({ onChange }) {
   useEffect(() => {
     if (session?.authenticated) return;
     setProducts([]); setFilters(null); setFilterDraft({ id: null, name: '' });
-    setDraft(draftFor()); setFooter(null); setBanner(null); setHasBanner(false);
+    setDraft(draftFor()); setFooter(null); setOfferStrip(null); setBanner(null); setHasBanner(false);
     setConfirmation(null); setEditor('jerseys');
   }, [session?.authenticated]);
 
@@ -239,6 +241,7 @@ export default function AdminPage({ onChange }) {
       setProducts(data.products);
       setFilters(data.filters ?? null);
       setFooter(data.footer);
+      setOfferStrip({ ...defaultOfferStrip, ...data.offerStrip });
       setBanner(bannerWithDefaults(data.banner));
       setHasBanner(Boolean(data.hasBanner));
     }).catch((failure) => {
@@ -286,6 +289,7 @@ export default function AdminPage({ onChange }) {
       setFilterDraft({ id: null, name: '' });
       setDraft(draftFor());
       setFooter(null);
+      setOfferStrip(null);
       setBanner(null);
       setHasBanner(false);
       setEditor('jerseys');
@@ -335,6 +339,20 @@ export default function AdminPage({ onChange }) {
   function changeFooter(event) {
     const { name, value } = event.target;
     setFooter((current) => ({ ...current, [name]: value }));
+  }
+
+  function changeOfferStrip(event) {
+    const { name, type, checked, value } = event.target;
+    setOfferStrip((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
+  }
+
+  function saveOfferStrip(event) {
+    event.preventDefault();
+    return perform(async () => {
+      setOfferStrip(await adminRequest('save_offer_strip', offerStrip));
+      await onChange();
+      setStatus('Offer strip saved.');
+    });
   }
 
   function saveFooter(event) {
@@ -523,6 +541,7 @@ export default function AdminPage({ onChange }) {
           <button type="button" className="button" disabled={busy} aria-pressed={editor === 'jerseys'} onClick={() => showEditor('jerseys')}>Jerseys</button>
           <button type="button" className="button" disabled={busy || !filters} aria-pressed={editor === 'filters'} onClick={() => showEditor('filters')}>Store Filters</button>
           <button type="button" className="button" disabled={busy || !banner} aria-pressed={editor === 'banner'} onClick={() => showEditor('banner')}>Homepage Banner</button>
+          <button type="button" className="button" disabled={busy || !offerStrip} aria-pressed={editor === 'offer-strip'} onClick={() => showEditor('offer-strip')}>Offer Strip</button>
           <button type="button" className="button" disabled={busy || !footer} aria-pressed={editor === 'footer'} onClick={() => showEditor('footer')}>Homepage footer</button>
         </div>
       )}
@@ -564,6 +583,31 @@ export default function AdminPage({ onChange }) {
       ) : editor === 'banner' && banner ? (
         <BannerEditor banner={banner} hasBanner={hasBanner} products={products} filters={filters} busy={busy} onChange={changeBanner}
           onToggleDealJersey={toggleDealJersey} onUpload={uploadBanner} onSave={saveBanner} onRemove={removeBanner} />
+      ) : editor === 'offer-strip' && offerStrip ? (
+        <form className="admin-form admin-footer-form" onSubmit={saveOfferStrip}>
+          <h2>Offer Strip</h2>
+          <fieldset disabled={busy} className="admin-fields">
+            <label className="admin-checkbox admin-wide">
+              <input type="checkbox" name="enabled" checked={offerStrip.enabled} onChange={changeOfferStrip} /> Show offer strip
+            </label>
+            <label className="admin-wide">Offer title
+              <input name="title" value={offerStrip.title} onChange={changeOfferStrip} maxLength={offerStripLimits.title} />
+            </label>
+            <label className="admin-wide">Offer message
+              <input name="message" value={offerStrip.message} onChange={changeOfferStrip} maxLength={offerStripLimits.message} required={offerStrip.enabled} />
+            </label>
+            <label>Link text (optional)
+              <input name="linkText" value={offerStrip.linkText} onChange={changeOfferStrip} maxLength={offerStripLimits.linkText} required={Boolean(offerStrip.linkUrl)} />
+            </label>
+            <label>Link destination (optional)
+              <input name="linkUrl" value={offerStrip.linkUrl} onChange={changeOfferStrip} maxLength={offerStripLimits.linkUrl}
+                placeholder="/store or https://example.com" required={Boolean(offerStrip.linkText)} />
+            </label>
+          </fieldset>
+          <div className="admin-actions">
+            <button className="button button-red" disabled={busy}>{busy ? 'Working…' : 'Save offer strip'}</button>
+          </div>
+        </form>
       ) : editor === 'footer' && footer ? (
         <form className="admin-form admin-footer-form" onSubmit={saveFooter}>
           <h2>Homepage footer</h2>

@@ -1,0 +1,32 @@
+.offer-strip {
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--cream);
+  background-color: #65070a;
+  background-image: linear-gradient(#65070aef, #65070aef), url('/images/paper.webp');
+  background-size: auto, 810px 368px;
+  color: var(--cream);
+  text-align: center;
+  font: 700 0.875rem/1.35 var(--mono);
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.offer-strip p {
+  display: flex;
+  min-height: 1.1875rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.2rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.offer-strip p > span:not(.offer-strip-dot) { min-width: 0; }
+.offer-strip-dot { flex: 0 0 auto; }
+.offer-strip a { text-underline-offset: 0.25em; }
+.offer-strip a:focus-visible { outline-color: var(--cream); }
+
+@media (max-width: 44rem) {
+  .offer-strip { font-size: 0.75rem; letter-spacing: 0.12em; }
+  .offer-strip p { gap: 0.25rem 0.5rem; }
+}

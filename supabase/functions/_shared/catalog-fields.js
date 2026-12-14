@@ -3,6 +3,7 @@ import {
   bannerButtonPositions, bannerButtonTextLimit, bannerLabelLimit, bannerTitleLimit, defaultHomeBanner, maxBannerTimerMs,
 } from './home-banner.js';
 import { defaultHomeFooter, footerEmailLink, footerSocialLink } from './home-footer.js';
+import { offerStripLimits, offerStripLink } from './offer-strip.js';
 import { products as seedProducts } from './products.js';
 
 export const seeds = new Map(seedProducts.map((product) => [product.path.split('/').at(-1), product]));
@@ -21,6 +22,21 @@ export function text(value, label, limit, required = false) {
     throw new CatalogError(`${label} must ${required ? 'contain 1 to' : 'contain up to'} ${limit} characters.`);
   }
   return value.trim();
+}
+
+export function offerStripFields(input) {
+  if (typeof input?.enabled !== 'boolean') throw new CatalogError('Choose whether to show the offer strip.');
+  const result = { enabled: input.enabled };
+  for (const [key, limit] of Object.entries(offerStripLimits)) {
+    result[key] = text(input[key], `Offer ${key}`, limit, key === 'message' && input.enabled);
+  }
+  if (Boolean(result.linkText) !== Boolean(result.linkUrl)) {
+    throw new CatalogError('Enter both link text and destination, or leave both empty.');
+  }
+  if (result.linkUrl && !offerStripLink(result.linkUrl)) {
+    throw new CatalogError('Use a site path starting with / or a valid HTTP or HTTPS link.');
+  }
+  return result;
 }
 
 function readPrice(value) {
